@@ -1,13 +1,5 @@
 // Manages the authenticated session and clears cached data on logout.
-import {
-
-  useCallback,
-
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiClient, registerUnauthorizedHandler, setAuthToken, unwrap } from '@/lib/api-client';
 import type { ApiResponse, LoginResponse } from '@/lib/types/api';
 
@@ -30,18 +22,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => registerUnauthorizedHandler(null);
   }, [logout]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const result = await unwrap<LoginResponse>(
-        apiClient.post<ApiResponse<LoginResponse>>('/auth/login', { username, password })
-      );
-      setAuthToken(result.token);
-      setUser({ fullName: result.fullName, role: result.role });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const login = useCallback(
+    async (username: string, password: string) => {
+      setIsLoading(true);
+      try {
+        const result = await unwrap<LoginResponse>(
+          apiClient.post<ApiResponse<LoginResponse>>('/auth/login', { username, password })
+        );
+        setAuthToken(result.token);
+        cache.clear();
+        setUser({
+          userId: result.userId,
+          disabledWrites: result.disabledWrites,
+          fullName: result.fullName,
+          role: result.role,
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [cache]
+  );
 
   const value = useMemo(
     () => ({ user, isAuthenticated: user !== null, isLoading, login, logout }),
@@ -50,4 +51,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-

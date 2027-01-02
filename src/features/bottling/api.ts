@@ -18,6 +18,9 @@ export interface ProductOption {
 }
 
 export interface Pallet {
+  unit?: string;
+  customerCode?: string | null;
+  area?: string | null;
   id: number;
   code: string;
   batchId: number;
@@ -29,6 +32,7 @@ export interface Pallet {
 }
 
 export interface RecallBatch {
+  recallCount?: number;
   id: number;
   batchNumber: string;
   state: string;
@@ -40,6 +44,14 @@ export interface RecallBatch {
 }
 
 export interface RecallReport {
+  directSales?: {
+    id: number;
+    code: string;
+    name: string;
+    area: string;
+    quantity: number;
+    soldAt: string;
+  }[];
   materialId: number;
   lotCode: string;
   supplierLot: string | null;
@@ -51,6 +63,8 @@ export interface RecallReport {
 }
 
 export interface DispatchRequest {
+  customerCode: string;
+  unitPrice: number;
   requestId: string;
   clientName: string;
   truckPlates: string;
@@ -74,7 +88,9 @@ export function getPallets(): Promise<Pallet[]> {
 }
 
 export function packPallet(batchId: number, code: string, quantity: number): Promise<Pallet> {
-  return unwrap(apiClient.post<ApiResponse<Pallet>>(`/bottling/batches/${batchId}/pallets`, { code, quantity }));
+  return unwrap(
+    apiClient.post<ApiResponse<Pallet>>(`/bottling/batches/${batchId}/pallets`, { code, quantity })
+  );
 }
 
 export function dispatchPallets(request: DispatchRequest): Promise<Pallet[]> {
@@ -82,9 +98,13 @@ export function dispatchPallets(request: DispatchRequest): Promise<Pallet[]> {
 }
 
 export function getRecall(lotCode: string): Promise<RecallReport> {
-  return unwrap(apiClient.get<ApiResponse<RecallReport>>('/bottling/recall', { params: { lotCode } }));
+  return unwrap(
+    apiClient.get<ApiResponse<RecallReport>>('/bottling/recall', { params: { lotCode } })
+  );
 }
 
 export function setBatchHold(batchId: number, isHeld: boolean, reason: string): Promise<boolean> {
-  return unwrap(apiClient.put<ApiResponse<boolean>>(`/bottling/batches/${batchId}/hold`, { isHeld, reason }));
+  return unwrap(
+    apiClient.put<ApiResponse<boolean>>(`/bottling/batches/${batchId}/hold`, { isHeld, reason })
+  );
 }

@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { useResource, type Lot } from '../operations/api';
 import { useState } from 'react';
 import { PageHeader } from '@/components/Spinner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -7,17 +9,22 @@ import { useApproveRework, usePendingScrapEntries, useQualityDecision } from './
 import { groupScrapEntries } from './groupScrapEntries';
 
 export function QuarantinePage() {
-  const { hasRole } = usePermissions();
-  const isQualityManager = hasRole('QualityManager');
-  const isGeneralManager = hasRole('GeneralManager');
+  const { canWrite } = usePermissions();
+  const isQualityManager = canWrite('quarantine');
+  const isGeneralManager = canWrite('rework');
 
+  const [params, setParams] = useSearchParams();
+  const entryId = params.get('entry');
+  const lots = useResource('lots');
   const { data: entries, isLoading } = usePendingScrapEntries();
   const qualityDecision = useQualityDecision();
   const approveRework = useApproveRework();
 
   const [destroyTarget, setDestroyTarget] = useState<ScrapEntry | null>(null);
 
-  const { awaitingDecision, awaitingReworkApproval } = groupScrapEntries(entries ?? []);
+  const { awaitingDecision, awaitingReworkApproval } = groupScrapEntries(
+    entries?.filter((s) => !entryId || String(s.id) === entryId) ?? []
+  );
 
   async function handleRequestRework(entry: ScrapEntry) {
     try {
@@ -40,6 +47,19 @@ export function QuarantinePage() {
 
   return (
     <div>
+      {(qualityDecision.error || approveRework.error) && (
+        <p role="alert" className="notice danger">
+          {qualityDecision.error?.message ?? approveRework.error?.message}
+        </p>
+      )}
+      {entryId && (
+        <div className="actions mb-3">
+          <b>Case #{entryId}</b>
+          <button className="text-link" onClick={() => setParams({})}>
+            All cases
+          </button>
+        </div>
+      )}
       <PageHeader
         title="Quarantine & Scrap"
         description="Manage non-conforming materials, rework requests, and scrap approvals."
@@ -51,6 +71,7 @@ export function QuarantinePage() {
           {isQualityManager && <p className="text-xs text-gray-400">Quality Manager</p>}
         </div>
         <QuarantineTable
+          lots={lots.data ?? []}
           entries={awaitingDecision}
           isLoading={isLoading}
           renderActions={
@@ -63,13 +84,15 @@ export function QuarantinePage() {
                     >
                       Destroy
                     </button>
-                    <button
-                      onClick={() => handleRequestRework(entry)}
-                      disabled={qualityDecision.isPending}
-                      className="rounded-md border border-purple-300 px-3 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50 disabled:opacity-60"
-                    >
-                      Request Rework
-                    </button>
+                    {entry.sourceType === 'ManagerRejection' && (
+                      <button
+                        onClick={() => handleRequestRework(entry)}
+                        disabled={qualityDecision.isPending}
+                        className="rounded-md border border-purple-300 px-3 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50 disabled:opacity-60"
+                      >
+                        Request Rework
+                      </button>
+                    )}
                   </div>
                 )
               : undefined
@@ -80,9 +103,12 @@ export function QuarantinePage() {
       <div className="rounded-lg border border-gray-200 bg-white">
         <div className="border-b border-gray-200 px-4 py-3">
           <h2 className="text-sm font-semibold text-gray-800">Awaiting Rework Approval</h2>
-          {isGeneralManager && <p className="text-xs text-gray-400">General Manager approval required</p>}
+          {isGeneralManager && (
+            <p className="text-xs text-gray-400">General Manager approval required</p>
+          )}
         </div>
         <QuarantineTable
+          lots={lots.data ?? []}
           entries={awaitingReworkApproval}
           isLoading={isLoading}
           statusLabel="Sent to Rework"
@@ -117,11 +143,13 @@ export function QuarantinePage() {
 }
 
 function QuarantineTable({
+  lots,
   entries,
   isLoading,
   statusLabel,
   renderActions,
 }: {
+  lots: Lot[];
   entries: ScrapEntry[];
   isLoading: boolean;
   statusLabel?: string;
@@ -150,14 +178,35 @@ function QuarantineTable({
         {entries.map((entry) => (
           <tr key={entry.id}>
             <td className="px-4 py-3 font-medium text-gray-900">
-              {entry.sourceType} #{entry.referenceId}
+              {entry.sourceType === 'RawMaterial' ? (
+                <>
+                  {lots.find((l) => l.id === entry.referenceId)?.materialName}
+                  <small className="break-all">
+                    {lots.find((l) => l.id === entry.referenceId)?.lotCode ??
+                      '#' + entry.referenceId}
+                  </small>
+                </>
+              ) : (
+                <>
+                  {entry.sourceType} #{entry.referenceId}
+                </>
+              )}
             </td>
-            <td className="px-4 py-3">{entry.quantity.toLocaleString()} units</td>
+            <td className="px-4 py-3">
+              {entry.quantity.toLocaleString()}{' '}
+              {entry.sourceType === 'RawMaterial'
+                ? lots.find((l) => l.id === entry.referenceId)?.unit
+                : 'units'}
+            </td>
             <td className="px-4 py-3 text-gray-600">{entry.scrapReason}</td>
-            <td className="px-4 py-3 text-gray-500">{new Date(entry.createdAt).toLocaleDateString('en-US')}</td>
+            <td className="px-4 py-3 text-gray-500">
+              {new Date(entry.createdAt).toLocaleDateString('en-US')}
+            </td>
             {statusLabel && (
               <td className="px-4 py-3">
-                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">{statusLabel}</span>
+                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">
+                  {statusLabel}
+                </span>
               </td>
             )}
             {renderActions && <td className="px-4 py-3">{renderActions(entry)}</td>}

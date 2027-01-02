@@ -4,6 +4,7 @@ import type { ApiResponse } from './types/api';
 
 // كل الـ Controllers الحقيقية معمول عليها [Route("api/v1/[controller]")] --
 // لازم الـ base URL يشمل "/api/v1" وإلا كل طلب هيرجع 404.
+export const isDemoMode = false;
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5182/api/v1';
 
 // التوكن في الذاكرة فقط، مش localStorage (تقليلًا لخطر XSS). الأثر الجانبي:
@@ -46,7 +47,17 @@ apiClient.interceptors.response.use(
     }
     const envelope = error.response?.data;
     return Promise.reject(
-      new ApiError(envelope?.message ?? 'تعذّر الاتصال بالخادم، حاول مرة أخرى', envelope?.errorCode ?? null)
+      new ApiError(
+        envelope?.message ??
+          (error.response?.status === 403
+            ? 'You do not have permission for this action.'
+            : error.response?.status === 429
+              ? 'Too many sign-ins. Try again in a minute.'
+              : error.response?.status === 401
+                ? 'Your session ended. Sign in again.'
+                : 'تعذّر الاتصال بالخادم، حاول مرة أخرى'),
+        envelope?.errorCode ?? null
+      )
     );
   }
 );

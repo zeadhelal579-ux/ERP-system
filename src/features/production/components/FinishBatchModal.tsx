@@ -3,10 +3,18 @@ import { FormField } from '@/components/FormField';
 import { useFinishBatch } from '../hooks';
 import type { ProductionBatch } from '@/lib/types/api';
 
-export function FinishBatchModal({ batch, onClose }: { batch: ProductionBatch; onClose: () => void }) {
+export function FinishBatchModal({
+  batch,
+  onClose,
+}: {
+  batch: ProductionBatch;
+  onClose: () => void;
+}) {
   const finishBatch = useFinishBatch();
   const [producedQty, setProducedQty] = useState('');
-  const [returnedQty, setReturnedQty] = useState('');
+  const rework = batch.currentState === 'Rework_In_Progress';
+  const available = rework ? batch.producedQty : (batch.targetQty ?? batch.issuedMaterialQty);
+  const [returnedQty, setReturnedQty] = useState(rework || batch.targetQty ? '0' : '');
   const [expiryDate, setExpiryDate] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -16,8 +24,8 @@ export function FinishBatchModal({ batch, onClose }: { batch: ProductionBatch; o
   const scrapPreview = useMemo(() => {
     const produced = Number(producedQty) || 0;
     const returned = Number(returnedQty) || 0;
-    return batch.issuedMaterialQty - (produced + returned);
-  }, [producedQty, returnedQty, batch.issuedMaterialQty]);
+    return Number((available - (produced + returned)).toFixed(2));
+  }, [producedQty, returnedQty, available]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -37,23 +45,29 @@ export function FinishBatchModal({ batch, onClose }: { batch: ProductionBatch; o
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl"
+      >
         <h3 className="text-base font-semibold text-gray-900">Finish Batch</h3>
         <p className="text-sm text-gray-500">
-          {batch.batchNumber} — Issued: {batch.issuedMaterialQty}
+          {batch.batchNumber} — {batch.targetQty ? 'Target' : 'Available'} {available}{' '}
+          {batch.outputUnit} {rework ? '· Rework' : ''}
         </p>
 
         <FormField
           label="Produced Quantity"
           type="number"
           min={0}
-          step="0.01"
+          step={batch.outputUnit === 'pcs' ? '1' : '0.01'}
+          max={available}
           value={producedQty}
           onChange={(e) => setProducedQty(e.target.value)}
           required
         />
         <FormField
           label="Returned Quantity"
+          readOnly={rework || !!batch.targetQty}
           type="number"
           min={0}
           step="0.01"
@@ -63,11 +77,15 @@ export function FinishBatchModal({ batch, onClose }: { batch: ProductionBatch; o
         />
 
         <div className="rounded-md bg-gray-50 px-3 py-2">
-          <p className={`text-sm font-medium ${scrapPreview < 0 ? 'text-red-600' : 'text-gray-700'}`}>
+          <p
+            className={`text-sm font-medium ${scrapPreview < 0 ? 'text-red-600' : 'text-gray-700'}`}
+          >
             Scrap / Waste: {scrapPreview.toLocaleString()} units
           </p>
-          <p className="text-xs text-gray-400">
-            Calculated automatically as Issued − (Produced + Returned), cannot be edited directly.
+          <p className="text-xs text-gray-600">
+            {batch.targetQty
+              ? 'Recipe inputs are committed. Line loss equals available output minus produced units.'
+              : 'Calculated automatically as issued or rework quantity minus produced and returned.'}
           </p>
           {scrapPreview < 0 && (
             <p className="text-xs text-red-500">
@@ -79,6 +97,7 @@ export function FinishBatchModal({ batch, onClose }: { batch: ProductionBatch; o
         <FormField
           label="Expiry Date"
           type="date"
+          min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
           value={expiryDate}
           onChange={(e) => setExpiryDate(e.target.value)}
           required

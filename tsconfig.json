@@ -22,6 +22,5 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/types/vendor-stubs"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "exclude": ["src/types/vendor-stubs"]
 }

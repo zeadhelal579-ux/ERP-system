@@ -28,16 +28,21 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="h-1.5 bg-brand-600" />
-        <div className="p-8">
+    <div
+      role="main"
+      className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-teal-950 to-teal-800 p-4"
+    >
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="h-1.5 bg-gradient-to-r from-teal-600 to-lime-300" />
+        <div className="p-5 sm:p-8">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
-              MES
-            </div>
-            <h1 className="text-lg font-semibold text-gray-900">Production Management System</h1>
-            <p className="mt-1 text-sm text-gray-500">Sign in to continue</p>
+            <img src="/favicon.svg" alt="" className="mx-auto mb-3" width="68" height="68" />
+            <h1 className="text-3xl font-extrabold tracking-[.15em] text-slate-900">
+              QATRA <span className="block text-xs tracking-[.3em] text-brand-600">BEVERAGES</span>
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              قطرة للمشروبات · Sign in to plant operations
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -69,7 +74,9 @@ export function LoginPage() {
               </button>
             </div>
 
-            {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {error && (
+              <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+            )}
 
             <button
               type="submit"

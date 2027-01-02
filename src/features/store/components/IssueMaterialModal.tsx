@@ -10,8 +10,9 @@ export function IssueMaterialModal({
   material: RawMaterial;
   onClose: () => void;
 }) {
+  const [reason, setReason] = useState('');
   const issueMaterial = useIssueMaterial();
-  const issueRequest = useRef({ quantity: 0, id: '' });
+  const issueRequest = useRef({ quantity: 0, reason: '', id: '' });
   const [quantity, setQuantity] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -26,10 +27,13 @@ export function IssueMaterialModal({
       return;
     }
     try {
-      if (issueRequest.current.quantity !== qty)
-        issueRequest.current = { quantity: qty, id: crypto.randomUUID() };
+      if (issueRequest.current.quantity !== qty || issueRequest.current.reason !== reason)
+        issueRequest.current = { quantity: qty, reason, id: crypto.randomUUID() };
       await issueMaterial.mutateAsync({
-        rawMaterialId: material.id, quantityToIssue: qty, requestId: issueRequest.current.id,
+        reason,
+        rawMaterialId: material.id,
+        quantityToIssue: qty,
+        requestId: issueRequest.current.id,
       });
       onClose();
     } catch (err) {
@@ -39,7 +43,10 @@ export function IssueMaterialModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl"
+      >
         <h3 className="text-base font-semibold text-gray-900">Issue to Production</h3>
         <p className="text-sm text-gray-500">
           {material.materialName} — Available: {material.currentQuantity} {material.unit ?? 'kg'}
@@ -56,6 +63,12 @@ export function IssueMaterialModal({
           required
         />
 
+        <FormField
+          label="Reason"
+          required
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
         {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">

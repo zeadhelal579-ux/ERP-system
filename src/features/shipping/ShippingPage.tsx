@@ -7,8 +7,8 @@ import { useReadyToShip, useShipmentHistory } from './hooks';
 import { CreateShipmentModal } from './components/CreateShipmentModal';
 
 export function ShippingPage() {
-  const { hasRole } = usePermissions();
-  const canManage = hasRole('Storekeeper');
+  const { canWrite } = usePermissions();
+  const canManage = canWrite('dispatch');
 
   const { data: readyBatches, isLoading: loadingReady } = useReadyToShip();
   const [historyPage, setHistoryPage] = useState(1);
@@ -16,7 +16,10 @@ export function ShippingPage() {
   const [shipTarget, setShipTarget] = useState<BatchSummary | null>(null);
 
   const readyColumns: DataTableColumn<BatchSummary>[] = [
-    { header: 'Batch Number', cell: (b) => <span className="font-medium text-gray-900">{b.batchNumber}</span> },
+    {
+      header: 'Batch Number',
+      cell: (b) => <span className="font-medium text-gray-900">{b.batchNumber}</span>,
+    },
     { header: 'Product', cell: (b) => `Product #${b.productId}` },
     { header: 'Produced Qty', cell: (b) => b.producedQty.toLocaleString() },
   ];
@@ -45,7 +48,10 @@ export function ShippingPage() {
 
   return (
     <div>
-      <PageHeader title="Shipping" description="Log outbound shipments for batches that are ready." />
+      <PageHeader
+        title="Shipping"
+        description="Whole-batch shipping for legacy records. For new runs, use Pallets &amp; dispatch."
+      />
 
       <h2 className="mb-3 text-sm font-semibold text-gray-700">Ready to Ship</h2>
       <div className="mb-8">

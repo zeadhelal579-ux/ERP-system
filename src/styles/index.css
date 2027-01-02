@@ -1,7 +1,266 @@
+/* Shared plant workspaces and responsive workstation controls. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-body {
-  @apply bg-gray-50 text-gray-900;
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  button:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid #0d9488;
+    outline-offset: 3px;
+  }
+  small {
+    @apply block text-xs text-slate-600 my-1 leading-5;
+  }
+  h1 {
+    @apply text-2xl font-bold tracking-tight;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    min-width: 0;
+    max-width: 100%;
+  }
+  dialog::backdrop {
+    background: rgb(12 30 42 / 0.48);
+    backdrop-filter: blur(3px);
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+@layer components {
+  .workspace {
+    @apply min-h-screen lg:grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .rail {
+    @apply bg-slate-900 text-white flex flex-col lg:sticky top-0 lg:h-screen overflow-y-auto;
+    background: #112733;
+  }
+  .brand {
+    @apply flex items-center gap-3 text-lg font-bold px-5 py-4 lg:py-6 border-b border-white/10;
+  }
+  .brand svg {
+    @apply text-teal-300;
+  }
+  .brand span {
+    @apply block text-xs font-medium text-slate-300;
+  }
+  .rail nav {
+    @apply flex flex-col flex-1 p-3 gap-1;
+  }
+  .rail nav a {
+    @apply flex items-center gap-3 py-3 px-3 rounded-lg text-sm font-medium text-slate-200 hover:bg-white/10;
+  }
+  .rail nav a.active {
+    @apply bg-teal-700 text-white;
+  }
+  .profile {
+    @apply flex justify-between items-center p-5 text-sm border-t border-white/10;
+  }
+  .profile span {
+    @apply text-xs text-slate-300;
+  }
+  .heading,
+  .record,
+  .toolbar {
+    @apply flex items-center flex-wrap justify-between gap-3;
+  }
+  .heading p {
+    @apply text-sm text-slate-600 mt-1;
+  }
+  .actions {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .primary,
+  .secondary,
+  .text-link {
+    @apply inline-flex items-center justify-center gap-1.5 font-semibold text-sm;
+  }
+  .primary,
+  .secondary {
+    @apply rounded-lg px-3 py-2 min-h-10 transition-colors;
+  }
+  .primary {
+    @apply bg-brand-600 text-white hover:bg-brand-700;
+  }
+  .secondary {
+    @apply bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-teal-600;
+  }
+  .text-link {
+    @apply text-brand-700 hover:underline text-left;
+  }
+  .metrics {
+    @apply grid grid-cols-2 gap-3 xl:grid-cols-4;
+  }
+  .metrics button,
+  .metrics a {
+    @apply text-left border border-slate-200 p-4 rounded-xl bg-white text-sm text-slate-600 font-medium hover:border-teal-600;
+  }
+  .metrics button[aria-pressed='true'] {
+    @apply border-teal-600 bg-teal-50 text-teal-900;
+  }
+  .metrics svg {
+    @apply float-right text-teal-700;
+  }
+  .metrics strong {
+    @apply block text-2xl mt-1 text-slate-900;
+  }
+  .segments {
+    @apply flex items-center flex-wrap gap-1;
+  }
+  .segments button {
+    @apply px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200;
+  }
+  .segments button[aria-pressed='true'] {
+    @apply text-brand-700 bg-brand-100;
+  }
+  .panel {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm text-sm;
+    overflow-wrap: anywhere;
+  }
+  .toolbar {
+    @apply p-4;
+  }
+  .toolbar select {
+    width: auto;
+  }
+  .hint {
+    @apply text-xs text-slate-600 px-4 pb-4;
+  }
+  .record,
+  .lot-row {
+    @apply border-t px-4 py-4 hover:bg-slate-50;
+  }
+  .lot-row {
+    @apply grid gap-3 items-center;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lot-row > div:first-child,
+  .lot-row > div:last-child {
+    grid-column: span 2;
+  }
+  .flag {
+    @apply inline-flex rounded-md py-1 px-2 text-xs font-semibold text-teal-800 bg-teal-50;
+  }
+  .notice {
+    @apply rounded-lg p-3 bg-slate-50 text-slate-700 leading-6 text-sm;
+    overflow-wrap: anywhere;
+  }
+  .danger {
+    @apply bg-red-50 text-red-800;
+  }
+  .waiting {
+    @apply bg-amber-50 text-amber-900;
+  }
+  .muted {
+    @apply bg-gray-100 text-slate-600;
+  }
+  .field {
+    @apply block font-medium text-sm text-slate-700 space-y-1 min-w-0;
+  }
+  .field input,
+  .field textarea,
+  .field select,
+  .control {
+    @apply block w-full border border-slate-300 bg-white text-slate-900 rounded-lg text-sm font-normal px-3 py-2 min-h-10;
+  }
+  .field input:read-only {
+    @apply bg-slate-100;
+  }
+  .sheet {
+    @apply rounded-2xl p-5 shadow-xl text-slate-900;
+    width: min(94vw, 510px);
+    max-height: 90dvh;
+  }
+  .trail {
+    @apply pl-3 border-l-2 border-teal-300 my-3;
+  }
+  .group-choice {
+    @apply flex flex-col w-full rounded-lg text-left px-3 py-3 hover:bg-slate-100;
+  }
+  .group-choice span {
+    @apply text-xs text-slate-600 mt-1;
+  }
+  .group-choice[aria-pressed='true'] {
+    @apply bg-brand-50 text-brand-700;
+  }
+  .workspace .text-gray-400 {
+    @apply text-slate-600;
+  }
+  .workspace .fixed > form {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+  .workspace div:has(> table) {
+    overflow-x: auto;
+  }
+  @media (min-width: 800px) {
+    .lot-row {
+      grid-template-columns: minmax(150px, 1.35fr) minmax(96px, 0.8fr) minmax(120px, 1fr) minmax(
+          130px,
+          1.15fr
+        );
+    }
+    .lot-row > div:first-child,
+    .lot-row > div:last-child {
+      grid-column: auto;
+    }
+  }
+  @media (max-width: 1023px) {
+    .rail .mobile-fold {
+      display: none;
+    }
+    .rail nav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 540px) {
+    .toolbar select {
+      width: 100%;
+    }
+    .toolbar label {
+      flex-basis: 100%;
+    }
+    .segments button {
+      @apply px-2 text-xs min-h-10;
+    }
+    .metrics button,
+    .metrics a {
+      @apply p-3 text-xs;
+    }
+    .workspace input,
+    .workspace select,
+    .workspace textarea {
+      font-size: 16px;
+    }
+  }
+}
+.sheet {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .workspace:has(.handover) {
+    display: block;
+  }
+  .workspace:has(.handover) .rail,
+  .workspace:has(.handover) main *:not(:has(.handover)):not(.handover, .handover *),
+  .handover .toolbar {
+    display: none !important;
+  }
+  .workspace:has(.handover) main > div {
+    padding: 0;
+  }
+  .handover {
+    margin: 0 !important;
+    box-shadow: none;
+  }
 }

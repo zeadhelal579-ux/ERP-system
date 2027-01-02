@@ -1,7 +1,17 @@
+import { PasswordDialog } from '@/features/employees/PasswordDialog';
+import { isDemoMode } from '@/lib/api-client';
+import { useState, useLayoutEffect } from 'react';
+import { scopeLabels, type Scope } from '@/hooks/access';
 import clsx from 'clsx';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import {
+  Users,
+  ListChecks,
   Boxes,
+  CalendarDays,
+  Menu,
+  Receipt,
+  PackageCheck,
   Factory,
   FlaskConical,
   LayoutDashboard,
@@ -22,19 +32,32 @@ interface NavItem {
   roles: UserRole[];
 }
 
-// ==========================================================================
-// القائمة دي بتعكس صلاحيات [Authorize] الفعلية في الكونترولرز، مش جدول 5.5 في
-// المستند المعماري الأصلي فقط. الفرق الوحيد المتعمَّد: المدير العام (GeneralManager)
-// بيشوف هنا 7 عناصر (مش 5 زي التصميم المعتمد على Stitch) لأن الباك إند فعليًا
-// بيسمح له بقراءة Inventory و Production (GET /store/materials و GET
-// /production/batches الاتنين معمول عليهم GeneralManager في الـ [Authorize])،
-// وده متوافق مع رؤية المشروع (02_Project_Vision.md): "رؤية كاملة (Read-Only)
-// على كل ما سبق". راجع قسم "فجوات مكتشفة" في التقرير المرفق.
-// ==========================================================================
 const NAV_ITEMS: NavItem[] = [
+  {
+    to: '/work',
+    label: 'My work',
+    icon: ListChecks,
+    roles: ['Storekeeper', 'ProductionManager', 'QualityManager', 'LabTech', 'GeneralManager'],
+  },
+  {
+    to: '/planning',
+    label: 'Planning',
+    icon: CalendarDays,
+    roles: ['Storekeeper', 'ProductionManager', 'GeneralManager'],
+  },
   { to: '/inventory', label: 'Inventory', icon: Boxes, roles: ['Storekeeper', 'GeneralManager'] },
-  { to: '/production', label: 'Production', icon: Factory, roles: ['ProductionManager', 'GeneralManager'] },
-  { to: '/lab', label: 'Lab / QC', icon: FlaskConical, roles: ['LabTech', 'GeneralManager'] },
+  {
+    to: '/production',
+    label: 'Production',
+    icon: Factory,
+    roles: ['ProductionManager', 'GeneralManager'],
+  },
+  {
+    to: '/lab',
+    label: 'Lab / QC',
+    icon: FlaskConical,
+    roles: ['LabTech', 'QualityManager', 'GeneralManager'],
+  },
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, roles: ['QualityManager'] },
   {
     to: '/quarantine',
@@ -42,10 +65,17 @@ const NAV_ITEMS: NavItem[] = [
     icon: PackageX,
     roles: ['QualityManager', 'GeneralManager'],
   },
+  {
+    to: '/sales',
+    label: 'Sales & customers',
+    icon: Receipt,
+    roles: ['Storekeeper', 'GeneralManager'],
+  },
   { to: '/shipping', label: 'Shipping', icon: Truck, roles: ['Storekeeper', 'GeneralManager'] },
-  { to: '/pallets', label: 'Pallets & dispatch', icon: Boxes, roles: ['Storekeeper'] },
+  { to: '/pallets', label: 'Pallets & dispatch', icon: PackageCheck, roles: ['Storekeeper'] },
   { to: '/recall', label: 'Lot recall', icon: Search, roles: ['QualityManager', 'GeneralManager'] },
   { to: '/overview', label: 'Overview', icon: LayoutDashboard, roles: ['GeneralManager'] },
+  { to: '/employees', label: 'Employee access', icon: Users, roles: ['SuperAdmin'] },
   { to: '/traceability', label: 'Traceability', icon: Search, roles: ['GeneralManager'] },
 ];
 
@@ -59,63 +89,86 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export function AppLayout() {
+  const location = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+  const back = location.state?.queue;
   const { user, logout } = useAuth();
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => user?.role === 'SuperAdmin' || (user && item.roles.includes(user.role))
   );
 
+  const [password, changePassword] = useState(false);
+  const [open, toggle] = useState(false);
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 md:flex-row">
-      <aside className="flex flex-col border-b border-gray-200 bg-white md:w-64 md:shrink-0 md:border-b-0 md:border-r">
-        <div className="flex items-center gap-2 border-b border-gray-200 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-            MES
+    <div className="workspace">
+      <aside className="rail">
+        <div className="brand">
+          <img
+            alt=""
+            width="44"
+            height="44"
+            src="/favicon.svg"
+            className="rounded-xl ring-1 ring-teal-300/30"
+          />
+          <div className="leading-none">
+            <div className="text-xl tracking-[.15em] font-extrabold">QATRA</div>
+            <div className="text-[10px] tracking-[.22em] text-teal-200 font-bold">BEVERAGES</div>
           </div>
-          <span className="truncate font-semibold text-gray-800">Beverage Operations</span>
+          <button
+            className="lg:hidden ml-auto p-2"
+            aria-label="Menu"
+            aria-expanded={open}
+            onClick={() => toggle(!open)}
+          >
+            <Menu />
+          </button>
         </div>
-
-        <nav className="flex flex-wrap gap-1 px-3 py-3 md:flex-1 md:flex-col">
+        <nav aria-label="Workspace" className={clsx(!open && 'mobile-fold')}>
           {visibleItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                clsx(
-                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-100'
-                )
-              }
-            >
+            <NavLink key={to} to={to} onClick={() => toggle(false)}>
               <Icon size={18} />
-              <span>{label}</span>
+              {label}
             </NavLink>
           ))}
         </nav>
-
-        <div className="border-t border-gray-200 p-3">
-          <div className="mb-2 flex items-center gap-2 px-2 py-1">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-600">
-              {user?.fullName?.charAt(0) ?? '?'}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-gray-800">{user?.fullName}</div>
-              <div className="truncate text-xs text-gray-500">{user ? ROLE_LABELS[user.role] : ''}</div>
-            </div>
+        <div className={clsx('profile', !open && 'mobile-fold')}>
+          <div className="min-w-0">
+            <b className="block truncate">{user?.fullName}</b>
+            <span>{user ? ROLE_LABELS[user.role] : ''}</span>
+            {!isDemoMode && (
+              <button
+                className="mt-1 block text-xs text-teal-200 underline"
+                onClick={() => changePassword(true)}
+              >
+                Change password
+              </button>
+            )}
           </div>
-          <button
-            onClick={logout}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"
-          >
-            <LogOut size={16} />
-            Logout
+          <button aria-label="Logout" title="Logout" className="p-2" onClick={logout}>
+            <LogOut size={18} />
           </button>
         </div>
       </aside>
-
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-6 py-6">
-          <Outlet />
+      {password && <PasswordDialog close={() => changePassword(false)} />}
+      <main className="min-w-0">
+        <div className="mx-auto max-w-[1420px] p-4 sm:p-6 xl:p-9">
+          <div key={location.pathname === '/work' ? 'work' : location.key}>
+            {typeof back === 'string' && back.startsWith('/work?') && (
+              <Link className="text-link mb-4" to={back}>
+                ← Back to my work
+              </Link>
+            )}
+            {!!user?.disabledWrites?.length && (
+              <p className="notice mb-4">
+                View only ·{' '}
+                {user.disabledWrites.map((s) => scopeLabels[s as Scope] ?? s).join(' · ')}
+              </p>
+            )}
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

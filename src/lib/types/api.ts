@@ -39,6 +39,8 @@ export interface LoginRequest {
 // LoginResponseDto الحقيقي: Token, FullName, Role, ExpiresAt فقط —
 // مفيش Id ولا Username راجعين. القيمة دي ثابتة، متتوقعش شكل تاني.
 export interface LoginResponse {
+  userId?: number;
+  disabledWrites?: string[];
   token: string;
   fullName: string;
   role: UserRole;
@@ -51,6 +53,7 @@ export interface LoginResponse {
 export type PhysicalState = 'Liquid' | 'Solid' | 'Frozen' | 'Powder';
 
 export interface RawMaterial {
+  isRecalled?: boolean;
   lotCode?: string | null;
   supplierLot?: string | null;
   unit?: string;
@@ -75,6 +78,7 @@ export interface AddRawMaterialRequest {
 }
 
 export interface IssueMaterialRequest {
+  reason: string;
   requestId?: string;
   rawMaterialId: number;
   quantityToIssue: number; // مش "quantity" -- الاسم الحقيقي في IssueMaterialDto
@@ -104,6 +108,9 @@ export type BatchState =
 // عشان يعرض اسم الخامة؛ اسم المنتج للأسف مش متاح من غير Endpoint إضافي
 // (راجع قسم "فجوات مكتشفة" في التقرير المرفق).
 export interface ProductionBatch {
+  targetQty?: number | null;
+  outputUnit?: string | null;
+  linePaused?: boolean;
   id: number;
   batchNumber: string;
   productId: number;
@@ -119,6 +126,9 @@ export interface ProductionBatch {
 }
 
 export interface BatchSummary {
+  remaining?: number;
+  unit?: string;
+  productName?: string;
   currentState?: BatchState | null;
   isHeld?: boolean;
   id: number;
@@ -222,6 +232,8 @@ export interface ShipmentRecord {
 // مفيش shippingDate هنا -- الباك إند بيسجّلها UtcNow تلقائيًا، مفيش حقل تاريخ
 // بيتبعت من الفرونت خالص (راجع قسم "فجوات مكتشفة" في التقرير المرفق).
 export interface CreateShipmentRequest {
+  customerCode: string;
+  unitPrice: number;
   batchId: number;
   clientName: string;
   driverName: string;
@@ -248,6 +260,8 @@ export interface DashboardStats {
 // شكل مسطّح من نصوص جاهزة (مش خطوات منفصلة بتاريخ/فاعل لكل واحدة زي تصميم
 // Stitch)-- الباك إند بيرجّع ملخصات نصية جاهزة بس لكل مرحلة، مش بيانات مُهيكلة.
 export interface Traceability {
+  planSummary?: string | null;
+  inputs?: string[];
   batchId: number;
   batchNumber: string;
   currentState: BatchState;
