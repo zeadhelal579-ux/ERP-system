@@ -1,3 +1,5 @@
+import { EmployeesPage } from '@/features/employees/EmployeesPage';
+import { MyWorkPage } from '@/features/work/MyWorkPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { isDemoMode } from '@/lib/api-client';
 import { useAuth } from '@/hooks/useAuth';
@@ -6,7 +8,9 @@ import { AppLayout } from '@/components/Layout';
 import { RequireAuth } from './RequireAuth';
 import { ProtectedRoute } from './ProtectedRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { SalesPage } from '@/features/operations/SalesPage';
 import { InventoryPage } from '@/features/store/InventoryPage';
+import { PlanningPage } from '@/features/planning/PlanningPage';
 import { ProductionPage } from '@/features/production/ProductionPage';
 import { LabPage } from '@/features/lab/LabPage';
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
@@ -17,26 +21,11 @@ import { PalletPage } from '@/features/bottling/PalletPage';
 import { RecallPage } from '@/features/bottling/RecallPage';
 import { TraceabilityPage } from '@/features/reports/TraceabilityPage';
 
-// ==========================================================================
-// خريطة الأدوار والمسارات دي متأكدة حرفيًا من [Authorize(Roles = "...")] الفعلية
-// على كل Controller في ERP-Backend-Migrated.zip -- مش من جدول 5.5 في المستند
-// المعماري الأصلي، اللي طلع أضيق من الصلاحيات الحقيقية في حالة GeneralManager
-// تحديدًا (راجع قسم "فجوات مكتشفة" في التقرير المرفق للتفاصيل الكاملة):
-//
-//  StoreController      reads: Storekeeper, SuperAdmin, GeneralManager
-//  ProductionController reads: ProductionManager, SuperAdmin, GeneralManager
-//  LabController        reads: LabTech, SuperAdmin, GeneralManager
-//  ManagerController          : QualityManager, SuperAdmin فقط (مفيش GeneralManager خالص)
-//  ScrapController   pending/all: QualityManager, GeneralManager, SuperAdmin
-//  ShippingController    reads: Storekeeper, SuperAdmin, GeneralManager
-//  ReportsController          : GeneralManager, SuperAdmin فقط
-// ==========================================================================
-
 const ROLE_HOME: Record<UserRole, string> = {
   Storekeeper: '/inventory',
   ProductionManager: '/production',
   LabTech: '/lab',
-  QualityManager: '/approvals',
+  QualityManager: isDemoMode ? '/recall' : '/approvals',
   GeneralManager: '/overview',
   SuperAdmin: isDemoMode ? '/overview' : '/inventory',
 };
@@ -54,16 +43,36 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomeRedirect />} />
+          <Route element={<ProtectedRoute allowedRoles={['SuperAdmin']} />}>
+            <Route path="/employees" element={<EmployeesPage />} />
+          </Route>
+          <Route path="/work" element={<MyWorkPage />} />
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={['ProductionManager', 'GeneralManager', 'Storekeeper']}
+              />
+            }
+          >
+            <Route path="/planning" element={<PlanningPage />} />
+          </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['Storekeeper', 'GeneralManager']} />}>
+            <Route path="/sales" element={<SalesPage />} />
             <Route path="/inventory" element={<InventoryPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={['ProductionManager', 'GeneralManager']} />}>
+          <Route
+            element={<ProtectedRoute allowedRoles={['ProductionManager', 'GeneralManager']} />}
+          >
             <Route path="/production" element={<ProductionPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={['LabTech', 'GeneralManager']} />}>
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['LabTech', 'QualityManager', 'GeneralManager']} />
+            }
+          >
             <Route path="/lab" element={<LabPage />} />
           </Route>
 

@@ -1,25 +1,17 @@
-# ERP System | Vercel Demo
+# قطرة للمشروبات QATRA | عرض المصنع على Vercel
 
-نسخة نشر واجهة مصنع التعبئة. تستخدم نفس مسارات التشغيل في الواجهة الأساسية، وملف `vercel.json` يضبط بناء Vite وروابط React عند فتحها مباشرة.
+فرع النشر هو [front-Deploy](https://github.com/zeadhelal579-ux/ERP-system/tree/front-Deploy) وجذره هو مجلد تطبيق Vite نفسه. عند النشر من main اختر مجلد front-deploy. استخدم Node 24. من داخل هذا المجلد شغّل الأوامر التالية مع ترك `VITE_API_BASE_URL` فارغًا لاستخدام بيانات العرض المحلية.
 
-## إعداد Vercel
-
-1. اربط الريبو وحدد `front-Deploy` كفرع الإنتاج.
-2. خلي Root Directory على جذر الفرع. اختار Vite واضبط Build Command على `npm run build` وOutput Directory على `dist`.
-3. للديمو العام، سيب `VITE_API_BASE_URL` بدون قيمة. اختار حساب عرض حسب الدور، وسجّل الخروج لتجربة دور تاني لعرض 36 دفعة خامة و54 تشغيلة و24 بالة. ابدأ بـ `CAPS-DEMO` في Lot recall. حجز الجودة محاكاة محلية بتتصفر عند تحديث الصفحة، وباقي البيانات للعرض.
-4. للربط بباك حقيقي، اضبط `VITE_API_BASE_URL` على عنوان HTTPS شاملًا `/api/v1`، وأضف أصل Vercel إلى `AllowedOrigins`.
-5. بعد النشر، جرّب تسجيل الدخول وفتح `/recall` و`/pallets` بأدوار مناسبة، وراجع استدعاء الدفعات والحجز والشحن.
-
-## تحقق محلي
-
-استخدم Node.js 24 مثل إعداد الفرع على Vercel.
-
-```powershell
-npm ci
+```bash
+npm ci --no-audit
 npm run build
-npm run preview
-npm test
-npm run lint
+npm run preview -- --host 127.0.0.1 --port 9322 --strictPort
 ```
 
-عند تجربة باك حقيقي محليًا، اضبط عنوانه واسمح بأصل Vite preview في CORS. [نتائج التحقق المحلي](https://github.com/zeadhelal579-ux/ERP-system/blob/main/audit-report/REPORT.md).
+افتح [المصنع](https://erp-system-six-nu.vercel.app/) أو [الخادم المحلي](http://127.0.0.1:9322/). اختر **System Administrator** لمراجعة الخطوط والورديات من Overview. جرّب أمر WO-12594 في Planning، أو ابحث عن RM-1000 في Lot recall. يفتح زر zead تمرين الجودة بدور مدير الجودة.
+
+تبدأ المحاكاة بالمصنع الكبير وتتيح الانتقال إلى [العينة الصغيرة](http://127.0.0.1:9322/?plant=small). تظل الحركات في ذاكرة التبويب أثناء تبديل الدور، وتعود إلى البداية عند إعادة التحميل. لا تستخدم بيانات حقيقية في المحاكاة.
+
+يستخدم فرع النشر جذر تطبيق Vite وأمر `npm run build` ومجلد `dist`. اترك `VITE_API_BASE_URL` فارغًا للمحاكاة. يتطلب الاتصال بالخادم المنشور عنوان HTTPS ينتهي بـ `/api/v1`.
+
+يشمل ناتج البناء أيقونة التطبيق وترخيص الخط الذي توفره حزمة Fontsource. شغّل `npm run lint && npm test && npm run build` قبل النشر.

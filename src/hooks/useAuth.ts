@@ -3,6 +3,8 @@ import { createContext, useContext } from 'react';
 import type { UserRole } from '@/lib/types/api';
 
 export interface AuthenticatedUser {
+  userId?: number;
+  disabledWrites?: string[];
   fullName: string;
   role: UserRole;
 }

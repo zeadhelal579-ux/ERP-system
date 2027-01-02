@@ -1,9 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '@/hooks/AuthProvider';
 import type { ReactNode } from 'react';
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  }),
   defaultOptions: {
     queries: {
       retry: 1,

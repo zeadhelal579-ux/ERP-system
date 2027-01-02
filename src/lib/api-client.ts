@@ -20,7 +20,9 @@ export function registerUnauthorizedHandler(handler: (() => void) | null) {
 
 export const apiClient = axios.create({
   baseURL,
-  adapter: isDemoMode ? async (config) => (await import('@/demo/demo-adapter')).demoAdapter(config) : undefined,
+  adapter: isDemoMode
+    ? async (config) => (await import('@/demo/demo-adapter')).demoAdapter(config)
+    : undefined,
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -49,7 +51,17 @@ apiClient.interceptors.response.use(
     }
     const envelope = error.response?.data;
     return Promise.reject(
-      new ApiError(envelope?.message ?? 'تعذّر الاتصال بالخادم، حاول مرة أخرى', envelope?.errorCode ?? null)
+      new ApiError(
+        envelope?.message ??
+          (error.response?.status === 403
+            ? 'You do not have permission for this action.'
+            : error.response?.status === 429
+              ? 'Too many sign-ins. Try again in a minute.'
+              : error.response?.status === 401
+                ? 'Your session ended. Sign in again.'
+                : 'تعذّر الاتصال بالخادم، حاول مرة أخرى'),
+        envelope?.errorCode ?? null
+      )
     );
   }
 );

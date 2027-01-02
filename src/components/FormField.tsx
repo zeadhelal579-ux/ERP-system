@@ -36,11 +36,19 @@ interface FormTextareaProps {
   error?: string;
 }
 
-export function FormTextarea({ label, value, onChange, required, rows = 3, error }: FormTextareaProps) {
+export function FormTextarea({
+  label,
+  value,
+  onChange,
+  required,
+  rows = 3,
+  error,
+}: FormTextareaProps) {
   return (
     <div className="space-y-1">
       <label className="block text-sm font-medium text-gray-700">{label}</label>
       <textarea
+        aria-label={label}
         value={value}
         required={required}
         rows={rows}
@@ -65,7 +73,9 @@ export function FormSelect({ label, value, onChange, options }: FormSelectProps)
   const fieldId = useId();
   return (
     <div className="space-y-1">
-      <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700">{label}</label>
+      <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700">
+        {label}
+      </label>
       <select
         id={fieldId}
         value={value}

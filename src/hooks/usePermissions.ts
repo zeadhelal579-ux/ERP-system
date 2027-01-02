@@ -1,3 +1,4 @@
+import { allowed, type Scope } from './access';
 import { useAuth } from './useAuth';
 import type { UserRole } from '@/lib/types/api';
 
@@ -10,5 +11,5 @@ export function usePermissions() {
     return roles.includes(user.role);
   }
 
-  return { hasRole, role: user?.role ?? null };
+  return { canWrite: (scope: Scope) => allowed(user, scope), hasRole, role: user?.role ?? null };
 }

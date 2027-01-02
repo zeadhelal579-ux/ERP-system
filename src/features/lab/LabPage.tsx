@@ -1,125 +1,171 @@
+// Group every incoming lot by material and preserve all analyst decisions.
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import { PageHeader } from '@/components/Spinner';
 import { usePermissions } from '@/hooks/usePermissions';
-import { usePendingBatches, usePendingMaterials } from './hooks';
 import { SubmitResultModal } from './components/SubmitResultModal';
-import type { InspectionType } from '@/lib/types/api';
-
-interface PendingTarget {
-  inspectionType: InspectionType;
-  itemLabel: string;
-  batchId?: number;
-  rawMaterialId?: number;
-}
-
+import { matches, status, useResource, type Lot } from '../operations/api';
+import { OutputList } from '../operations/OutputList';
+import { Feedback, Filter, Segments } from '../operations/Controls';
+import { LotHistory } from '../operations/History';
+import { Command } from '../operations/Command';
 export function LabPage() {
-  const { hasRole } = usePermissions();
-  const canSubmit = hasRole('LabTech');
-
-  const { data: materials, isLoading: loadingMaterials } = usePendingMaterials();
-  const { data: batches, isLoading: loadingBatches } = usePendingBatches();
-  const [target, setTarget] = useState<PendingTarget | null>(null);
-
+  const [params] = useSearchParams();
+  const [tab, set] = useState(
+    params.has('batch')
+      ? 'Finished batches'
+      : params.has('expired')
+        ? 'Expiry review'
+        : 'Material lots'
+  );
   return (
-    <div>
-      <PageHeader title="Lab / QC" description="Record test results — pass or fail." />
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-lg border border-gray-200 bg-white">
-          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
-            <h2 className="text-sm font-semibold text-gray-800">Materials Awaiting Testing</h2>
-            <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-medium text-white">
-              {materials?.length ?? 0} pending
-            </span>
-          </div>
-          <div className="divide-y divide-gray-100">
-            {loadingMaterials ? (
-              <p className="px-4 py-6 text-center text-sm text-gray-400">Loading...</p>
-            ) : materials && materials.length > 0 ? (
-              materials.map((m) => (
-                <div key={m.id} className="flex items-center justify-between px-4 py-3">
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{m.materialName}</p>
-                    <p className="text-xs text-gray-400">{m.supplierName}</p>
-                  </div>
-                  {canSubmit && (
-                    <button
-                      onClick={() =>
-                        setTarget({
-                          inspectionType: 'IncomingMaterial',
-                          itemLabel: m.materialName,
-                          rawMaterialId: m.id,
-                        })
-                      }
-                      className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      Submit Result
-                    </button>
-                  )}
-                </div>
-              ))
-            ) : (
-              <EmptyPanel />
-            )}
-          </div>
+    <div className="space-y-5">
+      <header className="heading">
+        <div>
+          <h1>Lab / QC</h1>
+          <p>Inspect receipts, review previous results and verify shelf life.</p>
         </div>
-
-        <div className="rounded-lg border border-gray-200 bg-white">
-          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
-            <h2 className="text-sm font-semibold text-gray-800">Batches Awaiting Testing</h2>
-            <span className="rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-600">
-              {batches?.length ?? 0} pending
-            </span>
-          </div>
-          <div className="divide-y divide-gray-100">
-            {loadingBatches ? (
-              <p className="px-4 py-6 text-center text-sm text-gray-400">Loading...</p>
-            ) : batches && batches.length > 0 ? (
-              batches.map((b) => (
-                <div key={b.id} className="flex items-center justify-between px-4 py-3">
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{b.batchNumber}</p>
-                    <p className="text-xs text-gray-400">Product #{b.productId}</p>
-                  </div>
-                  {canSubmit && (
-                    <button
-                      onClick={() =>
-                        setTarget({ inspectionType: 'FinishedBatch', itemLabel: b.batchNumber, batchId: b.id })
-                      }
-                      className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      Submit Result
-                    </button>
-                  )}
-                </div>
-              ))
-            ) : (
-              <EmptyPanel />
-            )}
-          </div>
-        </div>
-      </div>
-
-      {target && (
-        <SubmitResultModal
-          inspectionType={target.inspectionType}
-          itemLabel={target.itemLabel}
-          batchId={target.batchId}
-          rawMaterialId={target.rawMaterialId}
-          onClose={() => setTarget(null)}
-        />
+      </header>
+      <Segments
+        items={['Material lots', 'Finished batches', 'Expiry review']}
+        active={tab}
+        set={set}
+      />
+      {tab === 'Finished batches' ? (
+        <OutputList mode="lab" />
+      ) : (
+        <Library key={tab} expired={tab === 'Expiry review'} />
       )}
     </div>
   );
 }
-
-function EmptyPanel() {
+function Library({ expired }: { expired: boolean }) {
+  const query = useResource('lots');
+  const { canWrite } = usePermissions();
+  const [params] = useSearchParams();
+  const [term, search] = useState(params.get('lot') ?? ''),
+    [name, pick] = useState(''),
+    [id, choose] = useState(Number(params.get('id'))),
+    [dialog, open] = useState<{ kind: string; lot: Lot } | null>(null);
+  const [pending, onlyPending] = useState(!expired && params.get('queue') === 'pending');
+  const groups = new Map<string, Lot[]>();
+  for (const lot of query.data ?? []) {
+    if (
+      (expired && status(lot) !== 'Expired') ||
+      (pending && (lot.isQCApproved || lot.expired)) ||
+      !matches(term, lot.materialName, lot.description, lot.lotCode, lot.supplierLot)
+    )
+      continue;
+    const list = groups.get(lot.materialName) ?? [];
+    list.push(lot);
+    groups.set(lot.materialName, list);
+  }
+  const current = groups.get(name) ?? [...groups.values()][0] ?? [];
+  const lot =
+    current.find((m) => m.id === id) ?? current.find((m) => !m.isQCApproved) ?? current[0];
+  const needsReview = lot && status(lot) === 'Expired';
+  const eligible =
+    lot?.isQCApproved && lot.lastTest && lot.lastTest.slice(0, 10) >= lot.expiryDate.slice(0, 10);
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <CheckCircle2 className="text-gray-300" size={28} />
-      <p className="text-sm text-gray-500">Nothing waiting right now.</p>
-      <p className="text-xs text-gray-400">All items have been tested.</p>
+    <div className="panel">
+      <div className="toolbar">
+        <Filter value={term} set={search} placeholder="Material, description or lot" />
+        {!expired && (
+          <label className="actions">
+            <input
+              type="checkbox"
+              checked={pending}
+              onChange={(e) => onlyPending(e.target.checked)}
+            />
+            Awaiting lab or failed
+          </label>
+        )}
+      </div>
+      <Feedback query={query} empty={!lot ? 'No lots in this view.' : ''} />
+      {lot && (
+        <div className="grid lg:grid-cols-[minmax(200px,1fr)_2fr]">
+          <div className="max-h-56 overflow-y-auto border-b p-3 lg:max-h-[65vh] lg:border-b-0 lg:border-r">
+            {[...groups].map(([key, list]) => (
+              <button
+                key={key}
+                className="group-choice"
+                aria-pressed={key === lot.materialName}
+                onClick={() => {
+                  pick(key);
+                  choose(0);
+                }}
+              >
+                <b>{key}</b>
+                <span>
+                  {list.length} {list.length === 1 ? 'lot' : 'lots'} ·{' '}
+                  {list.filter((m) => !m.isQCApproved).length} pending
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-4 p-4 min-w-0">
+            <label className="field">
+              Select lot
+              <select value={lot.id} onChange={(e) => choose(Number(e.target.value))}>
+                {current.map((m) => (
+                  <option value={m.id} key={m.id}>
+                    {m.lotCode ?? m.id} · {m.currentQuantity} {m.unit} · {status(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {needsReview && (
+              <p className="notice waiting">
+                {eligible
+                  ? 'Retest passed. Awaiting quality extension.'
+                  : 'Movement locked. A successful retest after expiry is required.'}
+              </p>
+            )}
+            <div className="actions">
+              {canWrite('tests') && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    pick(lot.materialName);
+                    choose(lot.id);
+                    open({ kind: 'test', lot });
+                  }}
+                >
+                  {lot.lastTest ? 'Retest lot' : 'Submit Result'}
+                </button>
+              )}
+              {canWrite('release') && needsReview && eligible && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    pick(lot.materialName);
+                    choose(lot.id);
+                    open({ kind: 'extend', lot });
+                  }}
+                >
+                  Extend expiry
+                </button>
+              )}
+            </div>
+            <LotHistory lot={lot} />
+          </div>
+        </div>
+      )}
+      {dialog?.kind === 'extend' && (
+        <Command
+          action={{ title: 'Extend expiry', lot: dialog.lot }}
+          close={() => open(null)}
+          done={() => open(null)}
+        />
+      )}
+      {dialog?.kind === 'test' && (
+        <SubmitResultModal
+          key={dialog.lot.id}
+          inspectionType="IncomingMaterial"
+          itemLabel={dialog.lot.materialName + ' · ' + dialog.lot.lotCode}
+          rawMaterialId={dialog.lot.id}
+          onClose={() => open(null)}
+        />
+      )}
     </div>
   );
 }

@@ -4,16 +4,6 @@ import { PageHeader } from '@/components/Spinner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useTraceabilitySearch } from './hooks';
 
-// ==========================================================================
-// ملحوظة صريحة: TraceabilityResponseDto الحقيقي شكله أسطح بكتير من التايم
-// لاين المفصّل (بتاريخ + فاعل منفصلين لكل خطوة) اللي في تصميم Stitch المعتمد.
-// اللي بيرجع فعليًا: CreatedAt/CreatedByUser منفصلين (بيانات حقيقية مُهيكلة)،
-// وبعدهم مجرد نصوص جاهزة (LabResultsSummary كمصفوفة، ManagerDecisionSummary/
-// ShippingSummary/ScrapSummary كل واحد نص مفرد أو null) -- من غير تاريخ أو
-// اسم فاعل منفصل لكل واحد فيهم. عرضناها هنا كخطوات تايم لاين حقيقية بس بمحتوى
-// نصي جاهز بدل تلفيق حقول تاريخ/فاعل غير موجودة. راجع التقرير المرفق.
-// ==========================================================================
-
 interface TimelineStep {
   label: string;
   detail?: string;
@@ -33,6 +23,7 @@ export function TraceabilityPage() {
   const steps: TimelineStep[] = trace
     ? [
         {
+          ...(trace.planSummary ? { detail: trace.planSummary } : {}),
           label: 'Batch Created',
           meta: `${new Date(trace.createdAt).toLocaleString('en-US')}${
             trace.createdByUser ? ` — ${trace.createdByUser}` : ''
@@ -40,29 +31,43 @@ export function TraceabilityPage() {
         },
         {
           label: 'Materials Issued',
-          detail: trace.rawMaterialName
-            ? `${trace.rawMaterialName} (${trace.issuedMaterialQty} units)`
-            : `${trace.issuedMaterialQty} units`,
+          detail: trace.inputs?.length
+            ? trace.inputs.join(' · ')
+            : trace.rawMaterialName
+              ? `${trace.rawMaterialName} (${trace.issuedMaterialQty} units)`
+              : `${trace.issuedMaterialQty} units`,
         },
-        ...trace.labResultsSummary.map((summary) => ({ label: 'Lab Result Submitted', detail: summary })),
+        ...trace.labResultsSummary.map((summary) => ({
+          label: 'Lab Result Submitted',
+          detail: summary,
+        })),
         ...(trace.managerDecisionSummary
           ? [{ label: 'Manager Decision', detail: trace.managerDecisionSummary }]
           : []),
-        ...(trace.scrapSummary ? [{ label: 'Quarantine / Scrap', detail: trace.scrapSummary }] : []),
+        ...(trace.scrapSummary
+          ? [{ label: 'Quarantine / Scrap', detail: trace.scrapSummary }]
+          : []),
         ...(trace.shippingSummary ? [{ label: 'Shipped', detail: trace.shippingSummary }] : []),
       ]
     : [];
 
   return (
     <div>
-      <PageHeader title="Traceability" description="Look up any batch and see its complete history" />
+      <PageHeader
+        title="Traceability"
+        description="Look up any batch and see its complete history"
+      />
 
       <form onSubmit={handleSearch} className="mb-6 flex max-w-lg gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            size={16}
+          />
           <input
             value={batchNumber}
             onChange={(e) => setBatchNumber(e.target.value)}
+            aria-label="Batch number"
             placeholder="Enter a batch number, e.g. BATCH-20260902-4F8A2C"
             className="w-full rounded-md border border-gray-300 py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600"
           />
@@ -83,7 +88,9 @@ export function TraceabilityPage() {
       )}
 
       {!trace && !search.isError && (
-        <p className="text-center text-sm text-gray-400">Enter a batch number above to see its full journey.</p>
+        <p className="text-center text-sm text-gray-400">
+          Enter a batch number above to see its full journey.
+        </p>
       )}
 
       {trace && (
@@ -105,7 +112,7 @@ export function TraceabilityPage() {
                   </span>
                   {i < steps.length - 1 && <span className="mt-1 w-px flex-1 bg-gray-200" />}
                 </div>
-                <div className="flex-1 rounded-lg bg-gray-50 px-4 py-3">
+                <div className="min-w-0 break-words flex-1 rounded-lg bg-gray-50 px-4 py-3">
                   <p className="text-sm font-medium text-gray-900">{step.label}</p>
                   {step.detail && <p className="mt-0.5 text-sm text-gray-600">{step.detail}</p>}
                   {step.meta && <p className="mt-0.5 text-xs text-gray-400">{step.meta}</p>}
