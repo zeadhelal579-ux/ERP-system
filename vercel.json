@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
+  "framework": null,
+  "buildCommand": "npm --prefix front-deploy run build",
+  "outputDirectory": "front-deploy/dist",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -35,5 +35,6 @@
         }
       ]
     }
-  ]
+  ],
+  "installCommand": "npm ci --prefix front-deploy --no-audit --no-fund"
 }
