@@ -60,6 +60,8 @@ namespace ERP_system.Data.Seed
                     return;
                 }
 
+                if (!ERP_system.Common.EmployeeAccess.StrongPassword(initialPassword))
+                    throw new InvalidOperationException("Use a non-trivial 12–128 character seed password.");
                 var hasher = new PasswordHasher<object>();
                 var superAdmin = new User
                 {

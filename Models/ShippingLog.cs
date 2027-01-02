@@ -5,6 +5,10 @@ namespace ERP_system.Models
 {
     public class ShippingLog
     {
+        public string? CustomerCode { get; set; }
+        public Customer? Customer { get; set; }
+        [Microsoft.EntityFrameworkCore.Precision(18, 2)] public decimal? UnitPrice { get; set; }
+
         [Key]
         public int Id { get; set; }
 

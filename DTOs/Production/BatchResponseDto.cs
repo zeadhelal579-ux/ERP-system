@@ -6,6 +6,8 @@ namespace ERP_system.DTOs.Production
         public string BatchNumber { get; set; } = string.Empty;
         public int ProductId { get; set; }
         public int RawMaterialId { get; set; }
+        public decimal? TargetQty { get; set; }
+        public string? OutputUnit { get; set; }
         public decimal IssuedMaterialQty { get; set; }
         public decimal ProducedQty { get; set; }
         public decimal ReturnedMaterialQty { get; set; }

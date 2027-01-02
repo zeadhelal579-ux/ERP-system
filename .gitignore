@@ -39,3 +39,24 @@ secrets.json
 *.pfx
 *.p12
 *.bak
+
+# Local runtime and build files
+!.env.example
+*.key
+*.pem
+*.sqlite3*
+*.tsbuildinfo
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+node_modules/
+.next/
+.vercel/
+.wrangler/
+dist/
+coverage/
+playwright-report/
+test-results/

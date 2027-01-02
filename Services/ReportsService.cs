@@ -1,4 +1,5 @@
 using ERP_system.DTOs.Reports;
+using ERP_system.Data;
 using ERP_system.Exceptions;
 using ERP_system.Models;
 using ERP_system.Repositories;
@@ -11,8 +12,11 @@ namespace ERP_system.Services
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public ReportsService(IUnitOfWork unitOfWork)
+        private readonly AppDbContext _db;
+
+        public ReportsService(IUnitOfWork unitOfWork, AppDbContext db)
         {
+            _db = db;
             _unitOfWork = unitOfWork;
         }
 
@@ -48,17 +52,16 @@ namespace ERP_system.Services
                 batch.Id,
                 b => b.RawMaterial!,
                 b => b.CreatedByUser!,
-                b => b.LabResults!,
                 b => b.Shipment!) ?? batch;
 
-            var labSummary = (fullBatch.LabResults ?? Enumerable.Empty<LabResult>())
-                .OrderBy(l => l.TestedAt)
-                .Select(l => $"{(l.IsPassed ? "نجح" : "سقط")} - {l.TestedAt:yyyy-MM-dd}")
-                .ToList();
+            var inputs = await _db.MaterialIssues.Where(i => i.BatchId == batch.Id).OrderBy(i => i.IssuedAt)
+                .Select(i => new { i.Id, i.Material.MaterialName, i.Material.LotCode, i.Quantity, i.Material.Unit,
+                    i.Reason, i.Issuer.FullName, i.IssuedAt }).ToListAsync();
+            var inspections = await _db.LabResults.Where(r => r.BatchId == batch.Id).OrderBy(r => r.Id)
+                .Select(r => new { r.IsPassed, r.TestedAt, r.ResultDetails, r.TestedByUser!.FullName }).ToListAsync();
+            var labSummary = inspections.Select(r =>
+                $"{(r.IsPassed ? "Passed" : "Failed")} · {r.FullName} · {r.TestedAt:yyyy-MM-dd HH:mm} UTC · {r.ResultDetails}").ToList();
 
-            // ScrapAndQuarantine.ReferenceId مرجع متعدد الأشكال بدون FK حقيقي (القسم 3.3-د)،
-            // فمينفعش يتحول لـ Include من غير تعديل الـ Schema (مؤجّل لمرحلة لاحقة —
-            // شوف الريبورت). ده استعلام إضافي واحد بس، مش N استعلامات زي الوضع القديم.
             var scrapEntries = await _unitOfWork.ScrapAndQuarantines.FindAsync(
                 s => s.ReferenceId == fullBatch.Id && s.SourceType == "ManagerRejection");
             var scrapEntry = scrapEntries.FirstOrDefault();
@@ -71,6 +74,13 @@ namespace ERP_system.Services
             // ملاحظة: الحالتين "Destroyed" و "Rework_In_Progress" اتضافوا هنا كنتيجة مباشرة
             // لإصلاح Finding #6 — دلوقتي التشغيلة فعلاً بتوصل للحالتين دول بعد رفض المدير،
             // فلازم برضو تفضل تظهر "تم الرفض من المدير" في تاريخها بدل ما ترجع null فجأة.
+            var dispatched = await _db.FinishedPallets.Where(p => p.BatchId == batch.Id && p.DispatchId != null)
+                .OrderBy(p => p.Id).Select(p => new { p.Code, p.Quantity, p.Dispatch!.ClientName, p.Dispatch.CustomerCode,
+                    p.Dispatch.Customer!.Area, p.Dispatch.TruckPlates, p.Dispatch.ShippedAt, p.Dispatch.Operator.FullName }).ToListAsync();
+            if (dispatched.Count > 0)
+                shippingSummary = string.Join(" / ", dispatched.Select(p =>
+                    $"{p.Code} · {p.Quantity} · {p.CustomerCode} {p.ClientName} {p.Area} · {p.TruckPlates} · {p.FullName} · {p.ShippedAt:yyyy-MM-dd HH:mm} UTC"));
+
             string? managerSummary = fullBatch.CurrentState switch
             {
                 "Ready_For_Shipping" or "Shipped" => "تمت الموافقة من المدير",
@@ -78,8 +88,18 @@ namespace ERP_system.Services
                 _ => null
             };
 
+            var plan = fullBatch.TargetQty.HasValue
+                ? await _db.WorkOrders.Where(w => w.BatchId == batch.Id)
+                    .Select(w => new { w.Id, w.Line, w.Date, w.Shift, w.Recipe.Name, w.Recipe.Revision,
+                        w.Target, w.Recipe.Unit, Stops = w.Stops.Count }).SingleOrDefaultAsync()
+                : null;
+
             return new TraceabilityResponseDto
             {
+                PlanSummary = plan == null ? null :
+                    $"WO-{plan.Id} · {plan.Date:yyyy-MM-dd} · {plan.Shift} · {plan.Line} · {plan.Name} v{plan.Revision} · {fullBatch.ProducedQty}/{plan.Target} {plan.Unit} · {plan.Stops} stops",
+                Inputs = inputs.Select(i =>
+                    $"#{i.Id} · {i.MaterialName} · {i.LotCode} · {i.Quantity} {i.Unit} · {i.FullName} · {i.IssuedAt:yyyy-MM-dd HH:mm} UTC · {i.Reason}").ToList(),
                 BatchId = fullBatch.Id,
                 BatchNumber = fullBatch.BatchNumber,
                 CurrentState = fullBatch.CurrentState,

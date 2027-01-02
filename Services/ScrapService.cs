@@ -37,6 +37,8 @@ namespace ERP_system.Services
                 throw new BusinessRuleException("INVALID_DECISION_VALUE",
                     "القرار لازم يكون 'Destroy' أو 'RequestRework' بس");
 
+            if (request.Decision == "RequestRework" && entry.SourceType != "ManagerRejection")
+                throw new BusinessRuleException("INVALID_REWORK_SOURCE", "إعادة التشغيل للتشغيلات المعزولة فقط");
             entry.DecisionBy = userId;
 
             if (request.Decision == "Destroy")
@@ -103,6 +105,7 @@ namespace ERP_system.Services
             entry.FinalDecision = "Reworked";
             _unitOfWork.ScrapAndQuarantines.Update(entry);
 
+            if (batch.IsHeld || batch.RecallCount > 0) throw new ConflictException("التشغيلة محجوزة", "BATCH_HELD");
             batch.CurrentState = "Rework_In_Progress";
             batch.IsReworked = true;
             _unitOfWork.ProductionBatches.Update(batch);

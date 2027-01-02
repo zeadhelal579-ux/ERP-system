@@ -51,6 +51,74 @@ namespace ERP_system.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.Customer", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.ExpiryExtension", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ApprovedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CorrectiveAction")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("LabResultId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NewExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PreviousExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RawMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedById");
+
+                    b.HasIndex("LabResultId");
+
+                    b.HasIndex("RawMaterialId");
+
+                    b.ToTable("ExpiryExtensions");
+                });
+
             modelBuilder.Entity("ERP_system.Models.FinishedPallet", b =>
                 {
                     b.Property<int>("Id")
@@ -139,6 +207,41 @@ namespace ERP_system.Migrations
                     b.ToTable("LabResults");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.LineStop", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WorkOrderId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId")
+                        .IsUnique()
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.ToTable("LineStop");
+                });
+
             modelBuilder.Entity("ERP_system.Models.MaterialIssue", b =>
                 {
                     b.Property<int>("Id")
@@ -162,13 +265,26 @@ namespace ERP_system.Migrations
                     b.Property<int>("RawMaterialId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int?>("StockOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WorkOrderId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -180,11 +296,71 @@ namespace ERP_system.Migrations
                         .IsUnique()
                         .HasFilter("[RequestId] IS NOT NULL");
 
+                    b.HasIndex("StockOrderId")
+                        .IsUnique()
+                        .HasFilter("[StockOrderId] IS NOT NULL");
+
+                    b.HasIndex("WorkOrderId");
+
                     b.HasIndex("RawMaterialId", "BatchId");
 
                     b.ToTable("MaterialIssues", t =>
                         {
                             t.HasCheckConstraint("CK_MaterialIssues_Quantity", "[Quantity] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ERP_system.Models.MaterialSale", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CustomerCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RawMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SellerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SoldAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerCode");
+
+                    b.HasIndex("RawMaterialId");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("SellerId");
+
+                    b.ToTable("MaterialSales", t =>
+                        {
+                            t.HasCheckConstraint("CK_Sale", "[Quantity] > 0 AND [UnitPrice] > 0");
                         });
                 });
 
@@ -201,6 +377,9 @@ namespace ERP_system.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("CustomerCode")
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uniqueidentifier");
 
@@ -215,7 +394,13 @@ namespace ERP_system.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<decimal?>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerCode");
 
                     b.HasIndex("RequestId")
                         .IsUnique();
@@ -283,6 +468,10 @@ namespace ERP_system.Migrations
                     b.Property<decimal>("IssuedMaterialQty")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("OutputUnit")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<decimal>("ProducedQty")
                         .HasColumnType("decimal(18,2)");
 
@@ -290,6 +479,9 @@ namespace ERP_system.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("RawMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RecallCount")
                         .HasColumnType("int");
 
                     b.Property<decimal>("ReturnedMaterialQty")
@@ -306,6 +498,10 @@ namespace ERP_system.Migrations
                     b.Property<Guid?>("StartRequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("TargetQty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BatchNumber")
@@ -321,7 +517,10 @@ namespace ERP_system.Migrations
                         .IsUnique()
                         .HasFilter("[StartRequestId] IS NOT NULL");
 
-                    b.ToTable("ProductionBatches");
+                    b.ToTable("ProductionBatches", t =>
+                        {
+                            t.HasCheckConstraint("CK_RecallCount", "[RecallCount] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ERP_system.Models.RawMaterial", b =>
@@ -332,13 +531,27 @@ namespace ERP_system.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasDefaultValue("Ingredient");
+
                     b.Property<decimal>("CurrentQuantity")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<DateTime>("ExpiryDate")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsQCApproved")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRecalled")
                         .HasColumnType("bit");
 
                     b.Property<string>("LotCode")
@@ -354,6 +567,18 @@ namespace ERP_system.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("ReceiptKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("ReceivedQuantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("ReceiverId")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -380,7 +605,218 @@ namespace ERP_system.Migrations
                         .IsUnique()
                         .HasFilter("[LotCode] IS NOT NULL");
 
+                    b.HasIndex("ReceiptKey")
+                        .IsUnique()
+                        .HasFilter("[ReceiptKey] IS NOT NULL");
+
+                    b.HasIndex("ReceiverId");
+
+                    b.HasIndex("MaterialName", "Unit", "Category", "PhysicalState", "Id");
+
                     b.ToTable("RawMaterials");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecallCase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ClosedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OpenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OpenedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RawMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("OpenedById");
+
+                    b.HasIndex("RawMaterialId")
+                        .IsUnique()
+                        .HasFilter("[ClosedAt] IS NULL");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.ToTable("RecallCases");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecallTarget", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RecallCaseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(110)
+                        .HasColumnType("nvarchar(110)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("ShippedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecallCaseId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("RecallTarget");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.Recipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("Output")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecipeItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("MaterialName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PhysicalState")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("RecipeItem");
                 });
 
             modelBuilder.Entity("ERP_system.Models.Role", b =>
@@ -423,8 +859,16 @@ namespace ERP_system.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("int");
+
                     b.Property<int>("ReferenceId")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("ScrapReason")
                         .IsRequired()
@@ -435,9 +879,18 @@ namespace ERP_system.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<Guid?>("WasteKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DecisionBy");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("WasteKey")
+                        .IsUnique()
+                        .HasFilter("[WasteKey] IS NOT NULL");
 
                     b.ToTable("ScrapAndQuarantines");
                 });
@@ -458,6 +911,9 @@ namespace ERP_system.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("CustomerCode")
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("DriverName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -474,14 +930,105 @@ namespace ERP_system.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<decimal?>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BatchId")
                         .IsUnique();
 
+                    b.HasIndex("CustomerCode");
+
                     b.HasIndex("ShippedBy");
 
                     b.ToTable("ShippingLogs");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.StockOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ClosedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("MaterialName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RawMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("RawMaterialId");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedById");
+
+                    b.ToTable("StockOrders", t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderQty", "[Quantity] > 0");
+                        });
                 });
 
             modelBuilder.Entity("ERP_system.Models.User", b =>
@@ -492,8 +1039,17 @@ namespace ERP_system.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AccessVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("DisabledWrites")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -525,6 +1081,99 @@ namespace ERP_system.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.WorkOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Cancellation")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Line")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal>("Overhead")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("Target")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId")
+                        .IsUnique()
+                        .HasFilter("[BatchId] IS NOT NULL");
+
+                    b.HasIndex("Line")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('Running','Paused')");
+
+                    b.HasIndex("RecipeId");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("Line", "Date", "Shift")
+                        .IsUnique()
+                        .HasFilter("[Status] <> 'Cancelled'");
+
+                    b.ToTable("WorkOrders");
+                });
+
+            modelBuilder.Entity("RecallRuns", b =>
+                {
+                    b.Property<int>("BatchesId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RecallCaseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BatchesId", "RecallCaseId");
+
+                    b.HasIndex("RecallCaseId");
+
+                    b.ToTable("RecallRuns");
+                });
+
             modelBuilder.Entity("ERP_system.Models.AuditLog", b =>
                 {
                     b.HasOne("ERP_system.Models.User", "User")
@@ -534,6 +1183,33 @@ namespace ERP_system.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.ExpiryExtension", b =>
+                {
+                    b.HasOne("ERP_system.Models.User", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.LabResult", "LabResult")
+                        .WithMany()
+                        .HasForeignKey("LabResultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.RawMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("RawMaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedBy");
+
+                    b.Navigation("LabResult");
+
+                    b.Navigation("Material");
                 });
 
             modelBuilder.Entity("ERP_system.Models.FinishedPallet", b =>
@@ -577,6 +1253,15 @@ namespace ERP_system.Migrations
                     b.Navigation("TestedByUser");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.LineStop", b =>
+                {
+                    b.HasOne("ERP_system.Models.WorkOrder", null)
+                        .WithMany("Stops")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ERP_system.Models.MaterialIssue", b =>
                 {
                     b.HasOne("ERP_system.Models.ProductionBatch", "Batch")
@@ -596,20 +1281,64 @@ namespace ERP_system.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ERP_system.Models.StockOrder", "StockOrder")
+                        .WithMany()
+                        .HasForeignKey("StockOrderId");
+
+                    b.HasOne("ERP_system.Models.WorkOrder", null)
+                        .WithMany("Issues")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Batch");
 
                     b.Navigation("Issuer");
 
                     b.Navigation("Material");
+
+                    b.Navigation("StockOrder");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.MaterialSale", b =>
+                {
+                    b.HasOne("ERP_system.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.RawMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("RawMaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.User", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("Seller");
                 });
 
             modelBuilder.Entity("ERP_system.Models.PalletDispatch", b =>
                 {
+                    b.HasOne("ERP_system.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerCode");
+
                     b.HasOne("ERP_system.Models.User", "Operator")
                         .WithMany()
                         .HasForeignKey("ShippedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Operator");
                 });
@@ -641,13 +1370,88 @@ namespace ERP_system.Migrations
                     b.Navigation("RawMaterial");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.RawMaterial", b =>
+                {
+                    b.HasOne("ERP_system.Models.User", "Receiver")
+                        .WithMany()
+                        .HasForeignKey("ReceiverId");
+
+                    b.Navigation("Receiver");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecallCase", b =>
+                {
+                    b.HasOne("ERP_system.Models.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById");
+
+                    b.HasOne("ERP_system.Models.User", "OpenedBy")
+                        .WithMany()
+                        .HasForeignKey("OpenedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.RawMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("RawMaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("OpenedBy");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecallTarget", b =>
+                {
+                    b.HasOne("ERP_system.Models.RecallCase", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("RecallCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById");
+
+                    b.Navigation("ReviewedBy");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.Recipe", b =>
+                {
+                    b.HasOne("ERP_system.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.RecipeItem", b =>
+                {
+                    b.HasOne("ERP_system.Models.Recipe", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ERP_system.Models.ScrapAndQuarantine", b =>
                 {
                     b.HasOne("ERP_system.Models.User", "DecisionByUser")
                         .WithMany()
                         .HasForeignKey("DecisionBy");
 
+                    b.HasOne("ERP_system.Models.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById");
+
                     b.Navigation("DecisionByUser");
+
+                    b.Navigation("RecordedBy");
                 });
 
             modelBuilder.Entity("ERP_system.Models.ShippingLog", b =>
@@ -658,15 +1462,44 @@ namespace ERP_system.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ERP_system.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerCode");
+
                     b.HasOne("ERP_system.Models.User", "ShippedByUser")
                         .WithMany()
                         .HasForeignKey("ShippedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Customer");
+
                     b.Navigation("ProductionBatch");
 
                     b.Navigation("ShippedByUser");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.StockOrder", b =>
+                {
+                    b.HasOne("ERP_system.Models.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById");
+
+                    b.HasOne("ERP_system.Models.RawMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("RawMaterialId");
+
+                    b.HasOne("ERP_system.Models.User", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("RequestedBy");
                 });
 
             modelBuilder.Entity("ERP_system.Models.User", b =>
@@ -678,6 +1511,39 @@ namespace ERP_system.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.WorkOrder", b =>
+                {
+                    b.HasOne("ERP_system.Models.ProductionBatch", "Batch")
+                        .WithOne()
+                        .HasForeignKey("ERP_system.Models.WorkOrder", "BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ERP_system.Models.Recipe", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("RecallRuns", b =>
+                {
+                    b.HasOne("ERP_system.Models.ProductionBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ERP_system.Models.RecallCase", null)
+                        .WithMany()
+                        .HasForeignKey("RecallCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ERP_system.Models.ProductionBatch", b =>
@@ -694,9 +1560,26 @@ namespace ERP_system.Migrations
                     b.Navigation("LabResults");
                 });
 
+            modelBuilder.Entity("ERP_system.Models.RecallCase", b =>
+                {
+                    b.Navigation("Targets");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.Recipe", b =>
+                {
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("ERP_system.Models.Role", b =>
                 {
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("ERP_system.Models.WorkOrder", b =>
+                {
+                    b.Navigation("Issues");
+
+                    b.Navigation("Stops");
                 });
 #pragma warning restore 612, 618
         }

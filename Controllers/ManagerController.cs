@@ -17,6 +17,7 @@ namespace ERP_system.Controllers
             _managerService = managerService;
         }
 
+        [WriteScope("release")]
         [HttpPost("decision")]
         public async Task<IActionResult> MakeDecision([FromBody] ManagerDecisionDto request)
         {

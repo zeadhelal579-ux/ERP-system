@@ -26,20 +26,55 @@ namespace ERP_system.Services
 
         public async Task<RawMaterialResponseDto> AddRawMaterialAsync(AddRawMaterialDto request, int userId)
         {
+            StockPolicy.Quantity(request.Quantity, request.Unit);
+            if (request.RequestId is Guid key)
+            {
+                if (key == Guid.Empty) throw new BusinessRuleException("REQUEST_ID_REQUIRED", "معرف الطلب غير صالح");
+                var existing = await _db.RawMaterials.SingleOrDefaultAsync(m => m.ReceiptKey == key);
+                if (existing != null)
+                {
+                    var orderIdUsed = await _db.StockOrders.Where(o => o.Kind == "Purchase" && o.RawMaterialId == existing.Id)
+                        .Select(o => (int?)o.Id).SingleOrDefaultAsync();
+                    if (existing.ReceiverId != userId || existing.ReceivedQuantity != request.Quantity ||
+                        existing.MaterialName != request.MaterialName.Trim() || existing.SupplierName != request.SupplierName.Trim() ||
+                        existing.Unit != request.Unit || existing.Category != request.Category || existing.PhysicalState != request.PhysicalState ||
+                        existing.ExpiryDate.Date != request.ExpiryDate.Date || existing.Description != request.Description?.Trim() ||
+                        existing.SupplierLot != request.SupplierLot?.Trim() || orderIdUsed != request.OrderId)
+                        throw new ConflictException("معرف الاستلام مستخدم", "REQUEST_ID_CONFLICT");
+                    return MapToDto(existing);
+                }
+            }
+            var order = request.OrderId is int orderId
+                ? await StockPolicy.Pending(_db, orderId, "Purchase", default) : null;
+            if (order != null && (order.MaterialName != request.MaterialName.Trim() || order.Unit != request.Unit ||
+                order.Quantity != request.Quantity || order.SupplierName != request.SupplierName.Trim()))
+                throw new ConflictException("بيانات الاستلام لا تطابق طلب المورد", "ORDER_MISMATCH");
+
             var material = new RawMaterial
             {
+                Category = request.Category,
+                Description = request.Description?.Trim(),
+                ReceivedAt = DateTime.UtcNow,
+                ReceivedQuantity = request.Quantity,
+                ReceiptKey = request.RequestId,
+                ReceiverId = userId,
                 LotCode = $"LOT-{Guid.NewGuid():N}".ToUpperInvariant(),
                 SupplierLot = request.SupplierLot?.Trim(),
                 Unit = request.Unit,
-                MaterialName = request.MaterialName,
-                SupplierName = request.SupplierName,
+                MaterialName = request.MaterialName.Trim(),
+                SupplierName = request.SupplierName.Trim(),
                 CurrentQuantity = request.Quantity,
                 PhysicalState = request.PhysicalState,
-                ExpiryDate = request.ExpiryDate,
+                ExpiryDate = request.ExpiryDate.Date,
                 IsQCApproved = false // لازم تتفحص الأول من المعمل
             };
 
             await _unitOfWork.RawMaterials.AddAsync(material);
+            if (order != null)
+            {
+                order.Material = material;
+                order.Close("Received", userId);
+            }
 
             // Finding #4: كان فيه SaveChangesAsync هنا قبل كده عشان "نجيب الـ Id الأول عشان
             // الـ Audit" — لكن الـ Audit بيستخدم MaterialName (نص) مش Id أصلاً، فالحفظ
@@ -79,7 +114,7 @@ namespace ERP_system.Services
 
         public async Task<IEnumerable<RawMaterialResponseDto>> GetApprovedMaterialsAsync()
         {
-            var materials = await _unitOfWork.RawMaterials.FindAsync(m => m.IsQCApproved && m.CurrentQuantity > 0 && m.ExpiryDate.Date >= DateTime.UtcNow.Date);
+            var materials = await _unitOfWork.RawMaterials.FindAsync(m => !m.IsRecalled && m.IsQCApproved && m.CurrentQuantity > 0 && m.ExpiryDate.Date > DateTime.UtcNow.Date);
             return materials.Select(material => MapToDto(material));
         }
 
@@ -96,22 +131,28 @@ namespace ERP_system.Services
                 if (previous is not null)
                 {
                     if (previous.RawMaterialId != material.Id || previous.IssuedBy != userId ||
-                        previous.Quantity != request.QuantityToIssue)
+                        previous.Quantity != request.QuantityToIssue || previous.Reason != request.Reason.Trim() ||
+                        previous.StockOrderId != request.OrderId)
                         throw new ConflictException("معرّف الطلب مرتبط بعملية صرف مختلفة", "REQUEST_ID_CONFLICT");
                     return MapToDto(material, previous.Id);
                 }
             }
 
-            if (!material.IsQCApproved || material.ExpiryDate.Date < DateTime.UtcNow.Date)
-                throw new BusinessRuleException("MATERIAL_NOT_QC_APPROVED", "الخامة غير معتمدة أو انتهت صلاحيتها");
-
-            if (material.CurrentQuantity < request.QuantityToIssue)
-                throw new BusinessRuleException("INSUFFICIENT_QUANTITY", "الكمية المطلوبة أكبر من المتاح في المخزن");
+            await StockPolicy.EnsureAvailable(_db, material, request.QuantityToIssue, default);
+            if (request.OrderId is int orderId)
+            {
+                var order = await StockPolicy.Pending(_db, orderId, "Production", default);
+                if (order.RawMaterialId != material.Id || order.Quantity != request.QuantityToIssue)
+                    throw new ConflictException("بيانات الصرف لا تطابق الطلب", "ORDER_MISMATCH");
+                order.Close("Issued", userId, request.Reason.Trim());
+            }
 
             var issue = new MaterialIssue
             {
                 RawMaterialId = material.Id,
                 RequestId = request.RequestId,
+                StockOrderId = request.OrderId,
+                Reason = request.Reason.Trim(),
                 Quantity = request.QuantityToIssue,
                 IssuedBy = userId,
                 IssuedAt = DateTime.UtcNow
@@ -121,7 +162,7 @@ namespace ERP_system.Services
             _unitOfWork.RawMaterials.Update(material);
 
             await _auditService.LogAsync(userId, "Issued_To_Production", "RawMaterial", material.LotCode ?? material.MaterialName,
-                $"كمية مصروفة: {request.QuantityToIssue}");
+                $"كمية مصروفة: {request.QuantityToIssue} {material.Unit} · {issue.Reason}");
 
             await SaveWithConcurrencyCheckAsync(material.MaterialName);
 
@@ -137,6 +178,22 @@ namespace ERP_system.Services
             if (material == null)
                 throw NotFoundException.For("الخامة", "MATERIAL_NOT_FOUND");
 
+            StockPolicy.Quantity(request.WastedQuantity, material.Unit);
+            if (request.RequestId is Guid key)
+            {
+                if (key == Guid.Empty) throw new BusinessRuleException("REQUEST_ID_REQUIRED", "معرف الطلب غير صالح");
+                var existing = await _db.ScrapAndQuarantines.SingleOrDefaultAsync(e => e.WasteKey == key);
+                if (existing != null)
+                {
+                    if (existing.RecordedById != userId || existing.ReferenceId != material.Id ||
+                        existing.Quantity != request.WastedQuantity || existing.ScrapReason != request.Reason)
+                        throw new ConflictException("معرف الهالك مستخدم", "REQUEST_ID_CONFLICT");
+                    return MapToDto(material);
+                }
+            }
+            if (material.ExpiryDate.Date <= DateTime.UtcNow.Date)
+                throw new BusinessRuleException("MATERIAL_EXPIRED", "الدفعة منتهية الصلاحية وموقوفة");
+            if (material.IsRecalled) throw new ConflictException("الدفعة موقوفة للاستدعاء", "RECALL_OPEN");
             if (material.CurrentQuantity < request.WastedQuantity)
                 throw new BusinessRuleException("INSUFFICIENT_QUANTITY", "الكمية المطلوب تسجيلها كهالك أكبر من المتاح فعليًا");
 
@@ -149,7 +206,9 @@ namespace ERP_system.Services
                 ReferenceId = material.Id,
                 Quantity = request.WastedQuantity,
                 ScrapReason = request.Reason,
-                FinalDecision = "Destroyed" // هالك مخزني نهائي، مفيش قرار تدوير أو عزل عليه
+                WasteKey = request.RequestId,
+                RecordedById = userId,
+                FinalDecision = "Pending"
             };
 
             await _unitOfWork.ScrapAndQuarantines.AddAsync(scrapEntry);
@@ -198,7 +257,7 @@ namespace ERP_system.Services
                 CurrentQuantity = m.CurrentQuantity,
                 PhysicalState = m.PhysicalState,
                 ExpiryDate = m.ExpiryDate,
-                IsQCApproved = m.IsQCApproved
+                IsRecalled = m.IsRecalled, IsQCApproved = m.IsQCApproved
             };
         }
     }

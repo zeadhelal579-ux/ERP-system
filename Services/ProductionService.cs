@@ -45,7 +45,7 @@ namespace ERP_system.Services
             if (material == null)
                 throw NotFoundException.For("الخامة", "MATERIAL_NOT_FOUND");
 
-            if (!material.IsQCApproved)
+            if (material.IsRecalled || !material.IsQCApproved)
                 throw new BusinessRuleException("MATERIAL_NOT_QC_APPROVED", "الخامة لسه ماوافقش عليها المعمل");
 
             // ملاحظة: مفيش خصم هنا خالص - الخصم الفعلي بيحصل في StoreService.IssueMaterialAsync
@@ -60,8 +60,8 @@ namespace ERP_system.Services
             var issues = await _db.MaterialIssues.Include(issue => issue.Material)
                 .Where(issue => issueIds.Contains(issue.Id)).ToListAsync();
             if (issues.Count != issueIds.Length ||
-                issues.Any(issue => issue.BatchId != null || !issue.Material.IsQCApproved ||
-                    issue.Material.ExpiryDate.Date < DateTime.UtcNow.Date))
+                issues.Any(issue => issue.BatchId != null || issue.WorkOrderId != null || issue.Material.IsRecalled || !issue.Material.IsQCApproved ||
+                    issue.Material.ExpiryDate.Date <= DateTime.UtcNow.Date))
                 throw new ConflictException("في حركة صرف مستخدمة أو دفعة غير متاحة", "ISSUE_UNAVAILABLE");
 
             var primaryIssue = issues.Single(issue => issue.Id == request.PrimaryIssueId);
@@ -112,7 +112,7 @@ namespace ERP_system.Services
             if (batch == null)
                 throw NotFoundException.For("التشغيلة", "BATCH_NOT_FOUND");
 
-            if (batch.IsHeld)
+            if (batch.IsHeld || batch.RecallCount > 0)
                 throw new ConflictException("التشغيلة محجوزة من الجودة", "BATCH_HELD");
 
             if (batch.CurrentState != "In_Production" && batch.CurrentState != "Rework_In_Progress")
@@ -120,19 +120,38 @@ namespace ERP_system.Services
                     $"لا يمكن إنهاء التشغيلة وهي في حالة '{batch.CurrentState}'");
 
             // الشرط الأهم: مفيش تلاعب - مجموع السليم والمرتجع لازم يكون منطقي
+            if (request.ProducedQty > 0)
+            {
+                var unit = batch.OutputUnit ?? await _db.RawMaterials.Where(m => m.Id == batch.RawMaterialId).Select(m => m.Unit).SingleAsync();
+                StockPolicy.Quantity(request.ProducedQty, unit);
+            }
+            var reworking = batch.CurrentState == "Rework_In_Progress";
+            var available = reworking ? batch.ProducedQty : batch.TargetQty ?? batch.IssuedMaterialQty;
+            if (batch.TargetQty.HasValue && !reworking)
+            {
+                var order = await _db.WorkOrders.SingleAsync(w => w.BatchId == batch.Id);
+                if (order.Status != "Running")
+                    throw new ConflictException("استأنف الخط قبل إنهاء التشغيل", "LINE_PAUSED");
+                if (request.ReturnedMaterialQty != 0)
+                    throw new BusinessRuleException("RECIPE_RETURN", "لا يمكن رد ناتج الوصفة كخامة");
+                order.Status = "Finished";
+                order.FinishedAt = DateTime.UtcNow;
+            }
+            if (reworking && request.ReturnedMaterialQty != 0)
+                throw new BusinessRuleException("REWORK_RETURN", "لا يمكن إرجاع الخامة الأصلية مرة أخرى");
             var totalAccounted = request.ProducedQty + request.ReturnedMaterialQty;
-            if (totalAccounted > batch.IssuedMaterialQty)
+            if (totalAccounted > available)
                 throw new BusinessRuleException("QUANTITY_MISMATCH",
                     "مستحيل يطلع سليم + مرتجع أكتر من اللي اتصرف أصلاً");
 
             // === المعادلة الذهبية: الهالك بيتحسب هنا وبس ===
-            var scrap = batch.IssuedMaterialQty - totalAccounted;
+            var scrap = available - totalAccounted;
 
             batch.ProducedQty = request.ProducedQty;
-            batch.ReturnedMaterialQty = request.ReturnedMaterialQty;
-            batch.ScrapQty = scrap;
+            batch.ReturnedMaterialQty += request.ReturnedMaterialQty;
+            batch.ScrapQty += scrap;
             batch.CurrentState = "Waiting_QC";
-            batch.ExpiryDate = request.ExpiryDate;
+            batch.ExpiryDate = request.ExpiryDate.Date;
 
             _unitOfWork.ProductionBatches.Update(batch);
 
@@ -142,6 +161,9 @@ namespace ERP_system.Services
                 var material = await _unitOfWork.RawMaterials.GetByIdAsync(batch.RawMaterialId);
                 if (material != null)
                 {
+                    if (material.ExpiryDate.Date <= DateTime.UtcNow.Date || material.IsRecalled || !material.IsQCApproved)
+                        throw new BusinessRuleException("RETURN_BLOCKED", "لا يمكن الإرجاع إلى دفعة موقوفة");
+                    StockPolicy.Quantity(request.ReturnedMaterialQty, material.Unit);
                     material.CurrentQuantity += request.ReturnedMaterialQty;
                     _unitOfWork.RawMaterials.Update(material);
                 }

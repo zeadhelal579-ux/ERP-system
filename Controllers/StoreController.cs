@@ -18,6 +18,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "Storekeeper,SuperAdmin")]
+        [WriteScope("stock")]
         [HttpPost("add-material")]
         public async Task<IActionResult> AddMaterial([FromBody] AddRawMaterialDto request)
         {
@@ -42,6 +43,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "Storekeeper,SuperAdmin")]
+        [WriteScope("stock")]
         [HttpPost("issue-material")]
         public async Task<IActionResult> IssueMaterial([FromBody] IssueMaterialDto request)
         {
@@ -50,6 +52,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "Storekeeper,SuperAdmin")]
+        [WriteScope("stock")]
         [HttpPost("record-waste")]
         public async Task<IActionResult> RecordWaste([FromBody] RecordMaterialWasteDto request)
         {

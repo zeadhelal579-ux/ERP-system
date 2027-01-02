@@ -18,6 +18,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "Storekeeper,SuperAdmin")]
+        [WriteScope("dispatch")]
         [HttpPost("create")]
         public async Task<IActionResult> CreateShipment([FromBody] CreateShipmentDto request)
         {

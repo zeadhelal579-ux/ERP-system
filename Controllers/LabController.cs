@@ -18,6 +18,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "LabTech,SuperAdmin")]
+        [WriteScope("tests")]
         [HttpPost("submit-result")]
         public async Task<IActionResult> SubmitResult([FromBody] SubmitLabResultDto request)
         {

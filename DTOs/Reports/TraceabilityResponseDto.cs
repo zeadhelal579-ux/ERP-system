@@ -2,6 +2,9 @@ namespace ERP_system.DTOs.Reports
 {
     public class TraceabilityResponseDto
     {
+        public string? PlanSummary { get; set; }
+        public List<string> Inputs { get; set; } = [];
+
         public int BatchId { get; set; }
         public string BatchNumber { get; set; } = string.Empty;
         public string CurrentState { get; set; } = string.Empty;

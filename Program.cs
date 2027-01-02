@@ -1,5 +1,5 @@
-using ERP_system.BackgroundJobs;
 using ERP_system.Common;
+using ERP_system.BackgroundJobs;
 using ERP_system.Data;
 using ERP_system.Data.Seed;
 using ERP_system.DTOs.Auth;
@@ -74,6 +74,10 @@ builder.Services.AddScoped<IShippingService, ShippingService>();
 builder.Services.AddScoped<IScrapService, ScrapService>();
 builder.Services.AddScoped<IReportsService, ReportsService>();
 builder.Services.AddScoped<BottlingService>();
+builder.Services.AddScoped<OperationsService>();
+builder.Services.AddScoped<OperationsQueries>();
+builder.Services.AddScoped<PlanningService>();
+builder.Services.AddScoped<RecallService>();
 
 // ============================================================================
 // القسم 4.6: FluentValidation — تسجيل يدوي صريح لكل Validator بدل الاعتماد على
@@ -110,6 +114,7 @@ builder.Services.AddAuthentication(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
     {
+        ClockSkew = TimeSpan.Zero,
         ValidateIssuer = true,
         ValidateAudience = true,
         ValidateLifetime = true,
@@ -118,9 +123,37 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtSettings["Audience"],
         IssuerSigningKey = new SymmetricSecurityKey(key)
     };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var principal = context.Principal!;
+            var id = principal.GetUserId();
+            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            try
+            {
+                var access = await db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
+                    .Select(u => new { u.AccessVersion, u.Role!.RoleName, u.DisabledWrites })
+                    .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (access == null || access.RoleName != principal.GetRole() ||
+                    principal.FindFirst("access_version")?.Value != access.AccessVersion.ToString())
+                {
+                    context.Fail("Session no longer valid");
+                    return;
+                }
+                principal.AddIdentity(new System.Security.Claims.ClaimsIdentity(
+                    [new System.Security.Claims.Claim("disabled", access.DisabledWrites)]));
+            }
+            catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                context.NoResult();
+            }
+        }
+    };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.FallbackPolicy =
+    new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // ============================================================================
 // Finding #2 (🔴 حرجة): مفيش إعداد CORS إطلاقًا — أي طلب من فرونت React هيتم رفضه
@@ -137,8 +170,7 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins(allowedOrigins)
                   .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials();
+                  .WithMethods("GET", "POST", "PUT");
         }
         // لو مفيش Origins معرّفة، السياسة مبترفضش تلقائيًا كل حاجة (مقصود)، لكن
         // من غير WithOrigins/AllowAnyMethod هتفضل سياسة فاضية عمليًا = رفض ضمني.
@@ -151,13 +183,20 @@ builder.Services.AddCors(options =>
 // ============================================================================
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddFixedWindowLimiter("login", opt =>
-    {
-        opt.PermitLimit = 5;
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueLimit = 0;
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-    });
+    options.AddPolicy("password", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+        }));
+    options.AddPolicy("login", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
     // ==========================================================================
@@ -191,6 +230,7 @@ builder.Services.AddRateLimiter(options =>
 // ============================================================================
 builder.Services.AddControllers(options =>
 {
+    options.Filters.Add<EmployeeAccessFilter>();
     options.Filters.Add<ValidationFilter>();
 });
 
@@ -234,6 +274,19 @@ var app = builder.Build();
 
 // لازم يكون أول Middleware عشان يلف حوالين كل حاجة تانية (اسم الكلاس اتغيّر لـ
 // ExceptionHandlerMiddleware مع إضافة معالجة الاستثناءات المخصصة - القسم 4.4)
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.Use(async (http, next) =>
+{
+    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    http.Response.Headers["X-Frame-Options"] = "DENY";
+    http.Response.Headers["Referrer-Policy"] = "no-referrer";
+    if (http.Request.Path.StartsWithSegments("/api"))
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    }
+    await next();
+});
 app.UseAppExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -247,9 +300,8 @@ app.UseHttpsRedirection();
 
 app.UseCors("AllowFrontend");
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -261,7 +313,7 @@ app.MapGet("/health", async (AppDbContext db) =>
     return canConnect
         ? Results.Ok(new { status = "healthy", database = "connected" })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-});
+}).AllowAnonymous();
 
 // القسم 4.2 (Data/Seed): تنفيذ الـ Migrations + بيانات الأدوار والـ SuperAdmin الأولية
 using (var scope = app.Services.CreateScope())

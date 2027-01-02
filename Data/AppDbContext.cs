@@ -23,9 +23,52 @@ namespace ERP_system.Data
         public DbSet<FinishedPallet> FinishedPallets => Set<FinishedPallet>();
         public DbSet<PalletDispatch> PalletDispatches => Set<PalletDispatch>();
 
+        public DbSet<StockOrder> StockOrders => Set<StockOrder>();
+        public DbSet<Customer> Customers => Set<Customer>();
+        public DbSet<MaterialSale> MaterialSales => Set<MaterialSale>();
+        public DbSet<ExpiryExtension> ExpiryExtensions => Set<ExpiryExtension>();
+
+        public DbSet<Recipe> Recipes => Set<Recipe>();
+        public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+        public DbSet<RecallCase> RecallCases => Set<RecallCase>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            var recall = modelBuilder.Entity<RecallCase>();
+            recall.HasIndex(c => c.RequestId).IsUnique();
+            recall.HasIndex(c => c.RawMaterialId).IsUnique().HasFilter("[ClosedAt] IS NULL");
+            recall.HasOne(c => c.Material).WithMany().OnDelete(DeleteBehavior.Restrict);
+            recall.HasOne(c => c.OpenedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            recall.HasMany(c => c.Batches).WithMany().UsingEntity("RecallRuns");
+            modelBuilder.Entity<ProductionBatch>().ToTable(t => t.HasCheckConstraint("CK_RecallCount", "[RecallCount] >= 0"));
+            modelBuilder.Entity<ProductionBatch>().Property(b => b.TargetQty).HasPrecision(18, 2);
+            modelBuilder.Entity<ProductionBatch>().Property(b => b.OutputUnit).HasMaxLength(10);
+            modelBuilder.Entity<Recipe>().HasIndex(r => r.RequestId).IsUnique();
+            modelBuilder.Entity<Recipe>().HasIndex(r => new { r.ProductId, r.Revision }).IsUnique();
+            modelBuilder.Entity<Recipe>().HasOne(r => r.Product).WithMany().OnDelete(DeleteBehavior.Restrict);
+            var work = modelBuilder.Entity<WorkOrder>();
+            work.HasIndex(w => w.RequestId).IsUnique();
+            work.HasIndex(w => new { w.Line, w.Date, w.Shift }).IsUnique().HasFilter("[Status] <> 'Cancelled'");
+            work.HasIndex(w => w.Line).IsUnique().HasFilter("[Status] IN ('Running','Paused')");
+            work.HasOne(w => w.Batch).WithOne().HasForeignKey<WorkOrder>(w => w.BatchId).OnDelete(DeleteBehavior.Restrict);
+            work.HasOne(w => w.Recipe).WithMany().OnDelete(DeleteBehavior.Restrict);
+            work.HasMany(w => w.Issues).WithOne().HasForeignKey(i => i.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<LineStop>().HasIndex(s => s.WorkOrderId).IsUnique().HasFilter("[EndedAt] IS NULL");
+            modelBuilder.Entity<RawMaterial>().HasIndex(m => m.ReceiptKey).IsUnique();
+            modelBuilder.Entity<ScrapAndQuarantine>().HasIndex(m => m.WasteKey).IsUnique();
+            modelBuilder.Entity<RawMaterial>().Property(m => m.Category).HasDefaultValue("Ingredient");
+            modelBuilder.Entity<RawMaterial>().HasIndex(m => new { m.MaterialName, m.Unit, m.Category, m.PhysicalState, m.Id });
+            modelBuilder.Entity<StockOrder>().HasIndex(o => o.RequestId).IsUnique();
+            modelBuilder.Entity<MaterialIssue>().HasIndex(i => i.StockOrderId).IsUnique();
+            modelBuilder.Entity<MaterialSale>().HasIndex(s => s.RequestId).IsUnique();
+            modelBuilder.Entity<StockOrder>().ToTable(t => t.HasCheckConstraint("CK_OrderQty", "[Quantity] > 0"));
+            modelBuilder.Entity<MaterialSale>().ToTable(t => t.HasCheckConstraint("CK_Sale", "[Quantity] > 0 AND [UnitPrice] > 0"));
+            modelBuilder.Entity<ExpiryExtension>().HasOne(x => x.LabResult).WithMany().OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<ExpiryExtension>().HasOne(x => x.Material).WithMany().OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<MaterialSale>().HasOne(x => x.Material).WithMany().OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<MaterialSale>().HasOne(x => x.Customer).WithMany().OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StockOrder>().HasOne(x => x.RequestedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<RawMaterial>().HasIndex(material => material.LotCode).IsUnique();
             modelBuilder.Entity<ProductionBatch>().HasIndex(batch => batch.StartRequestId).IsUnique();

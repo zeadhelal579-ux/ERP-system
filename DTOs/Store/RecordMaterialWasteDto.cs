@@ -4,6 +4,8 @@ namespace ERP_system.DTOs.Store
 {
     public class RecordMaterialWasteDto
     {
+        public Guid? RequestId { get; set; }
+
         [Required]
         public int RawMaterialId { get; set; }
 

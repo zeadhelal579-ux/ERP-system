@@ -16,6 +16,7 @@ namespace ERP_system.DTOs.Production
                 BatchNumber = b.BatchNumber,
                 ProductId = b.ProductId,
                 RawMaterialId = b.RawMaterialId,
+                TargetQty = b.TargetQty, OutputUnit = b.OutputUnit,
                 IssuedMaterialQty = b.IssuedMaterialQty,
                 ProducedQty = b.ProducedQty,
                 ReturnedMaterialQty = b.ReturnedMaterialQty,

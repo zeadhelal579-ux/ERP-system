@@ -2,6 +2,9 @@ namespace ERP_system.DTOs.Lab
 {
     public class LabResultResponseDto
     {
+        public int TestedBy { get; set; }
+        public string? Tester { get; set; }
+
         public int Id { get; set; }
         public string InspectionType { get; set; } = string.Empty;
         public int? BatchId { get; set; }

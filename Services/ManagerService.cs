@@ -30,7 +30,7 @@ namespace ERP_system.Services
             // الموافقة مسموحة بس لو المعمل نجّح التشغيلة
             if (request.Approve)
             {
-                if (batch.CurrentState != "QC_Passed" || batch.IsHeld)
+                if (batch.CurrentState != "QC_Passed" || batch.RecallCount > 0 || batch.IsHeld || batch.ExpiryDate?.Date <= DateTime.UtcNow.Date)
                     throw new InvalidStateTransitionException(
                         $"لا يمكن الموافقة على التشغيلة وهي في حالة '{batch.CurrentState}'");
 
@@ -80,7 +80,7 @@ namespace ERP_system.Services
                 BatchNumber = b.BatchNumber,
                 ProductId = b.ProductId,
                 CurrentState = b.CurrentState,
-                IsHeld = b.IsHeld,
+                IsHeld = b.IsHeld || b.RecallCount > 0,
                 ProducedQty = b.ProducedQty,
                 ExpiryDate = b.ExpiryDate,
                 CreatedAt = b.CreatedAt

@@ -18,6 +18,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "ProductionManager,SuperAdmin")]
+        [WriteScope("production")]
         [HttpPost("start-batch")]
         public async Task<IActionResult> StartBatch([FromBody] StartBatchDto request)
         {
@@ -26,6 +27,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "ProductionManager,SuperAdmin")]
+        [WriteScope("production")]
         [HttpPost("finish-batch")]
         public async Task<IActionResult> FinishBatch([FromBody] FinishBatchDto request)
         {

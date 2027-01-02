@@ -7,7 +7,7 @@ namespace ERP_system.Services.Interfaces
         /// <summary>يطلق BusinessRuleException("INVALID_CREDENTIALS", ...) لو اسم المستخدم أو الباسورد غلط</summary>
         Task<LoginResponseDto> LoginAsync(LoginRequestDto request);
 
-        /// <summary>يطلق ConflictException لو اليوزرنيم مستخدم، أو NotFoundException لو الدور مش موجود</summary>
-        Task RegisterAsync(RegisterRequestDto request);
+        Task ChangePasswordAsync(int actor, ChangePasswordDto input);
+        Task RegisterAsync(RegisterRequestDto request, int actor);
     }
 }

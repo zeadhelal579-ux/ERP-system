@@ -4,6 +4,9 @@ namespace ERP_system.DTOs.Shipping
 {
     public class CreateShipmentDto
     {
+        [Required, StringLength(30)] public string CustomerCode { get; set; } = "";
+        public decimal UnitPrice { get; set; }
+
         [Required]
         public int BatchId { get; set; }
 

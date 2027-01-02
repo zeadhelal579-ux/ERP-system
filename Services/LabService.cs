@@ -85,12 +85,13 @@ namespace ERP_system.Services
 
             _logger.LogInformation("نتيجة فحص جديدة: {Type}, ناجحة: {Passed}", request.InspectionType, request.IsPassed);
 
+            result.TestedByUser = await _unitOfWork.Users.GetByIdAsync(userId);
             return MapToDto(result);
         }
 
         public async Task<PagedResult<LabResultResponseDto>> GetAllResultsAsync(PaginationParams pagination)
         {
-            var query = _unitOfWork.LabResults.Query();
+            var query = _unitOfWork.LabResults.Query().Include(r => r.TestedByUser);
 
             var totalCount = await query.CountAsync();
             var items = await query
@@ -147,6 +148,8 @@ namespace ERP_system.Services
                 ResultDetails = r.ResultDetails,
                 IsPassed = r.IsPassed,
                 Notes = r.Notes,
+                TestedBy = r.TestedBy,
+                Tester = r.TestedByUser?.FullName,
                 TestedAt = r.TestedAt
             };
         }

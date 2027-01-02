@@ -6,6 +6,12 @@ namespace ERP_system.Models;
 
 public class MaterialIssue
 {
+    [MaxLength(500)] public string? Reason { get; set; }
+    public int? WorkOrderId { get; set; }
+    public DateTime? ReversedAt { get; set; }
+    public int? StockOrderId { get; set; }
+    public StockOrder? StockOrder { get; set; }
+
     public int Id { get; set; }
     public int RawMaterialId { get; set; }
     public RawMaterial Material { get; set; } = null!;

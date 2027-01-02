@@ -18,8 +18,8 @@ public class BottlingService(AppDbContext db, IAuditService audit)
     {
         var today = DateTime.UtcNow.Date;
         return await db.MaterialIssues.AsNoTracking()
-            .Where(issue => issue.BatchId == null && issue.Material.IsQCApproved && issue.Material.ExpiryDate >= today)
-            .OrderBy(issue => issue.Material.ExpiryDate).ThenBy(issue => issue.Id)
+            .Where(issue => issue.BatchId == null && issue.WorkOrderId == null && !issue.Material.IsRecalled && issue.Material.IsQCApproved && issue.Material.ExpiryDate.Date > today)
+            .OrderBy(issue => issue.RawMaterialId).ThenBy(issue => issue.Id)
             .Select(issue => new AvailableIssue(issue.Id, issue.RawMaterialId, issue.Material.MaterialName,
                 issue.Material.LotCode, issue.Material.Unit, issue.Quantity)).ToListAsync(ct);
     }
@@ -28,14 +28,18 @@ public class BottlingService(AppDbContext db, IAuditService audit)
     {
         var today = DateTime.UtcNow.Date;
         return await db.ProductionBatches.AsNoTracking()
-            .Where(batch => batch.CurrentState == "Ready_For_Shipping" && !batch.IsHeld &&
-                (batch.ExpiryDate == null || batch.ExpiryDate >= today) && batch.ProducedQty > 0 && batch.MaterialIssues.Any())
+            .Where(batch => batch.CurrentState == "Ready_For_Shipping" && !batch.IsHeld && batch.RecallCount == 0 &&
+                (batch.ExpiryDate == null || batch.ExpiryDate.Value.Date > today) && batch.ProducedQty > 0 && batch.MaterialIssues.Any())
+            .Where(batch => batch.ProducedQty > db.FinishedPallets.Where(p => p.BatchId == batch.Id).Sum(p => p.Quantity))
             .OrderByDescending(batch => batch.Id).Take(200)
             .Select(batch => new BatchSummaryDto
             {
                 Id = batch.Id,
                 BatchNumber = batch.BatchNumber,
                 ProductId = batch.ProductId,
+                ProductName = batch.Product!.ProductName,
+                Unit = batch.OutputUnit ?? batch.RawMaterial!.Unit,
+                Remaining = batch.ProducedQty - db.FinishedPallets.Where(p => p.BatchId == batch.Id).Sum(p => p.Quantity),
                 ProducedQty = batch.ProducedQty,
                 CurrentState = batch.CurrentState,
                 ExpiryDate = batch.ExpiryDate,
@@ -48,6 +52,7 @@ public class BottlingService(AppDbContext db, IAuditService audit)
         var batch = await GetBatchAsync(batchId, ct);
         if (batch.CurrentState is "Destroyed" or "Shipped")
             throw new ConflictException("التشغيلة مقفلة. استخدم بيانات التتبع لو خرجت الشحنة بالفعل", "BATCH_CLOSED");
+        if (batch.RecallCount > 0 && request.IsHeld == false) throw new ConflictException("أغلق الاستدعاء أولًا", "RECALL_OPEN");
         var isHeld = request.IsHeld ?? throw new BusinessRuleException("HOLD_DECISION_REQUIRED", "حدد قرار الحجز");
         if (batch.IsHeld == isHeld)
             return batch.IsHeld;
@@ -63,7 +68,7 @@ public class BottlingService(AppDbContext db, IAuditService audit)
     {
         var batch = await GetBatchAsync(batchId, ct);
         var code = NormalizeCode(request.Code);
-        var existing = await db.FinishedPallets.Include(pallet => pallet.Dispatch)
+        var existing = await db.FinishedPallets.Include(pallet => pallet.Dispatch).ThenInclude(d => d!.Customer)
             .SingleOrDefaultAsync(pallet => pallet.Code == code, ct);
         if (existing is not null)
         {
@@ -76,6 +81,8 @@ public class BottlingService(AppDbContext db, IAuditService audit)
         if (!await db.MaterialIssues.AnyAsync(issue => issue.BatchId == batch.Id, ct))
             throw new ConflictException("التشغيلة القديمة تستخدم مسار الشحن الكامل", "LEGACY_BATCH");
 
+        var unit = batch.OutputUnit ?? await db.RawMaterials.Where(m => m.Id == batch.RawMaterialId).Select(m => m.Unit).SingleAsync(ct);
+        StockPolicy.Quantity(request.Quantity, unit);
         var packed = await db.FinishedPallets.Where(pallet => pallet.BatchId == batchId)
             .SumAsync(pallet => pallet.Quantity, ct);
         if (request.Quantity <= 0 || decimal.Round(request.Quantity, 2) != request.Quantity ||
@@ -92,8 +99,8 @@ public class BottlingService(AppDbContext db, IAuditService audit)
 
     public async Task<IReadOnlyList<PalletSummary>> GetPalletsAsync(int? batchId, CancellationToken ct)
     {
-        var query = db.FinishedPallets.AsNoTracking().Include(pallet => pallet.Batch)
-            .Include(pallet => pallet.Dispatch).AsQueryable();
+        var query = db.FinishedPallets.AsNoTracking().Include(pallet => pallet.Batch).ThenInclude(b => b.RawMaterial)
+            .Include(pallet => pallet.Dispatch).ThenInclude(d => d!.Customer).AsQueryable();
         if (batchId.HasValue)
             query = query.Where(pallet => pallet.BatchId == batchId);
         else
@@ -110,16 +117,17 @@ public class BottlingService(AppDbContext db, IAuditService audit)
         if (codes.Length != request.PalletCodes.Length)
             throw new BusinessRuleException("DUPLICATE_PALLET", "في باركود بالة مكرر في الطلب");
 
-        var pallets = await db.FinishedPallets.Include(pallet => pallet.Batch).Include(pallet => pallet.Dispatch)
+        var pallets = await db.FinishedPallets.Include(pallet => pallet.Batch).ThenInclude(b => b.RawMaterial).Include(pallet => pallet.Dispatch).ThenInclude(d => d!.Customer)
             .Where(pallet => codes.Contains(pallet.Code)).OrderBy(pallet => pallet.Id).ToListAsync(ct);
         if (pallets.Count != codes.Length)
             throw NotFoundException.For("بالة من القائمة", "PALLET_NOT_FOUND");
 
+        var buyer = await StockPolicy.Buyer(db, request.CustomerCode, request.UnitPrice, ct, request.ClientName);
         var existing = await db.PalletDispatches.SingleOrDefaultAsync(dispatch => dispatch.RequestId == request.RequestId, ct);
         if (existing is not null)
         {
             var count = await db.FinishedPallets.CountAsync(pallet => pallet.DispatchId == existing.Id, ct);
-            if (existing.ShippedBy != userId || existing.ClientName != request.ClientName.Trim() ||
+            if (existing.ShippedBy != userId || existing.CustomerCode != buyer.Code || existing.UnitPrice != request.UnitPrice || existing.ClientName != request.ClientName.Trim() ||
                 existing.TruckPlates != request.TruckPlates.Trim() || count != codes.Length ||
                 pallets.Any(pallet => pallet.DispatchId != existing.Id))
                 throw new ConflictException("معرّف الطلب مرتبط بشحنة مختلفة", "REQUEST_ID_CONFLICT");
@@ -132,7 +140,9 @@ public class BottlingService(AppDbContext db, IAuditService audit)
         var dispatch = new PalletDispatch
         {
             RequestId = request.RequestId,
-            ClientName = request.ClientName.Trim(),
+            ClientName = buyer.Name,
+            Customer = buyer,
+            UnitPrice = request.UnitPrice,
             TruckPlates = request.TruckPlates.Trim(),
             ShippedBy = userId,
             ShippedAt = DateTime.UtcNow
@@ -166,23 +176,25 @@ public class BottlingService(AppDbContext db, IAuditService audit)
             .Where(batch => batch.RawMaterialId == lot.Id || batch.MaterialIssues.Any(issue => issue.RawMaterialId == lot.Id))
             .OrderBy(batch => batch.Id).ToListAsync(ct);
         var ids = batches.Select(batch => batch.Id).ToArray();
-        var pallets = await db.FinishedPallets.AsNoTracking().Include(pallet => pallet.Batch).Include(pallet => pallet.Dispatch)
+        var pallets = await db.FinishedPallets.AsNoTracking().Include(pallet => pallet.Batch).ThenInclude(b => b.RawMaterial).Include(pallet => pallet.Dispatch).ThenInclude(d => d!.Customer)
             .Where(pallet => ids.Contains(pallet.BatchId)).OrderBy(pallet => pallet.Id).ToListAsync(ct);
         var byBatch = pallets.ToLookup(pallet => pallet.BatchId);
 
+        var direct = await db.MaterialSales.Where(s => s.RawMaterialId == lot.Id).OrderBy(s => s.Id)
+            .Select(s => new RecallSale(s.Id, s.CustomerCode, s.Customer.Name, s.Customer.Area, s.Quantity, s.SoldAt)).ToListAsync(ct);
         return new RecallReport(lot.Id, lot.LotCode, lot.SupplierLot, lot.MaterialName, lot.SupplierName,
             lot.Unit, lot.CurrentQuantity, batches.Select(batch => new RecallBatch(batch.Id, batch.BatchNumber,
                 batch.CurrentState, batch.IsHeld, batch.ProducedQty, batch.Shipment?.ClientName, batch.Shipment?.ShippingDate,
-                byBatch[batch.Id].Select(MapPallet).ToList())).ToList());
+                byBatch[batch.Id].Select(MapPallet).ToList(), batch.RecallCount)).ToList(), direct);
     }
 
     private async Task<ProductionBatch> GetBatchAsync(int batchId, CancellationToken ct) =>
-        await db.ProductionBatches.FindAsync([batchId], ct)
+        await db.ProductionBatches.Include(b => b.RawMaterial).SingleOrDefaultAsync(b => b.Id == batchId, ct)
             ?? throw NotFoundException.For("التشغيلة", "BATCH_NOT_FOUND");
 
     private static void EnsureDispatchable(ProductionBatch batch)
     {
-        if (batch.IsHeld || batch.CurrentState != "Ready_For_Shipping" || batch.ExpiryDate?.Date < DateTime.UtcNow.Date)
+        if (batch.RecallCount > 0 || batch.IsHeld || batch.CurrentState != "Ready_For_Shipping" || batch.ExpiryDate?.Date <= DateTime.UtcNow.Date)
             throw new ConflictException("التشغيلة محجوزة أو غير معتمدة أو منتهية الصلاحية", "BATCH_UNAVAILABLE");
     }
 
@@ -202,6 +214,6 @@ public class BottlingService(AppDbContext db, IAuditService audit)
 
     private static PalletSummary MapPallet(FinishedPallet pallet) =>
         new(pallet.Id, pallet.Code, pallet.BatchId, pallet.Batch.BatchNumber, pallet.Quantity,
-            pallet.Dispatch is not null ? "Shipped" : pallet.Batch.IsHeld ? "Held" : "In_Stock",
-            pallet.Dispatch?.ClientName, pallet.Dispatch?.ShippedAt);
+            pallet.Dispatch is not null ? "Shipped" : (pallet.Batch.IsHeld || pallet.Batch.RecallCount > 0) ? "Held" : pallet.Batch.ExpiryDate?.Date <= DateTime.UtcNow.Date ? "Expired" : "In_Stock",
+            pallet.Dispatch?.ClientName, pallet.Dispatch?.ShippedAt, pallet.Dispatch?.CustomerCode, pallet.Dispatch?.Customer?.Area, pallet.Batch.OutputUnit ?? pallet.Batch.RawMaterial!.Unit);
 }

@@ -26,6 +26,8 @@ namespace ERP_system.Models
         public Role? Role { get; set; }
 
         public bool IsActive { get; set; } = true;
+        [MaxLength(240)] public string DisabledWrites { get; set; } = "";
+        [ConcurrencyCheck] public int AccessVersion { get; set; }
 
         // Finding #12: توحيد كل توقيتات النظام على UTC بدل التوقيت المحلي للسيرفر
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

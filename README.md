@@ -1,4 +1,4 @@
-# ERP System | Backend
+# قطرة للمشروبات QATRA | خدمة المصنع وقاعدة البيانات
 
 API لعمليات مصنع التعبئة، مبني بـ ASP.NET Core 10 وEF Core وSQL Server. يغطي استلام الخامات، الفحص والصرف، بدء وإنهاء التشغيلات، اعتماد الجودة، التعبئة والشحن والتتبع.
 
@@ -27,4 +27,22 @@ dotnet run
 
 Migration `AddBottlingTraceability` تضيف الجداول والقيود اللازمة. الدفعات القديمة تحصل على رمز `LEGACY` داخلي. تاريخ الصرف غير المتاح يحتاج تسوية لو بياناته موجودة في نظام آخر. راجع تكرار أسماء المستخدمين وأرقام التشغيلات قبل الترقية على قاعدة قديمة.
 
-نتائج التشغيل المحلي في [تقرير الـ Pilot](https://github.com/zeadhelal579-ux/ERP-system/blob/main/audit-report/REPORT.md).
+نتائج التشغيل المحلي في [تقرير الـ Pilot](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/audit/REPORT.md).
+
+
+## مرجع الجزء
+
+خدمة ASP.NET لإدارة الحالات وتفويض الأدوار وتنفيذ المعاملات
+
+[خريطة الملفات والاختبارات](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/architecture/back-end-ERP-Backend.md) · [دليل المشروع](https://github.com/zeadhelal579-ux/ERP-system/blob/main/main.md)
+
+## ترقية عمليات المصنع
+
+طبّق FactoryOperations ثم StockRetryKeys ثم ProductionPlanning مع نفس إصدار الواجهة. يمكن إضافة المنتج من Production → Add product. يلزم سبب للصرف وكود فرع وسعر للوحدة في الشحن. بيانات الفروع القديمة لا تُستنتج من تشابه أسماء العملاء. راجع [العقد](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/architecture/back-end-ERP-Backend.md#عقد-عمليات-المصنع) و[الاختبارات](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/FACTORY-CHECK.md).
+
+## الحسابات والترقية
+
+بعد ProductionPlanning يطبّق الخادم RecallCases وEmployeeAccess. خذ نسخة احتياطية قبل ترقية قاعدة قائمة، ثم أعد تسجيل الدخول. اضبط مفتاح JWT عشوائيًا لا يقل عن 32 بايت. تتطلب كلمات المرور الجديدة 12 إلى 128 حرفًا و5 أحرف مختلفة على الأقل. يتيح Employee access للمسؤول إنشاء الموظفين وتقييد الكتابة وتسجيل سبب التغيير. غيّر كلمة المرور الأولية من Change password. راجع [عقود الحسابات والاستدعاء](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/architecture/back-end-ERP-Backend.md#التحكم-في-الحسابات) و[خطوات الاختبار](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/FACTORY-CHECK.md).
+
+
+بيانات قطرة الكبيرة وسجل حسابات التدريب في فرع العرض فقط. لا تنفّذ هذه الخدمة تعبئة تلقائية لهذه البيانات في قاعدة تشغيل المصنع. راجع [دليل الأقسام](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/FLOW.md).

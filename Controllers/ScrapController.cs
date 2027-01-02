@@ -27,6 +27,7 @@ namespace ERP_system.Controllers
         }
 
         [Authorize(Roles = "QualityManager,SuperAdmin")]
+        [WriteScope("quarantine")]
         [HttpPost("quality-decision")]
         public async Task<IActionResult> QualityDecision([FromBody] ScrapDecisionDto request)
         {
@@ -37,6 +38,7 @@ namespace ERP_system.Controllers
         // الإصلاح: دلوقتي مقصورة فعليًا على GeneralManager (+ SuperAdmin للإدارة التقنية)
         // بس، مطابقة تمامًا لمبدأ "التصعيد" الموثّق في رؤية المشروع.
         [Authorize(Roles = "GeneralManager,SuperAdmin")]
+        [WriteScope("rework")]
         [HttpPost("approve-rework/{scrapEntryId}")]
         public async Task<IActionResult> ApproveRework(int scrapEntryId)
         {

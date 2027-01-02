@@ -22,7 +22,7 @@ namespace ERP_system.Validators
             RuleFor(x => x.BatchId).GreaterThan(0);
             RuleFor(x => x.ProducedQty).GreaterThanOrEqualTo(0).PrecisionScale(18, 2, true).WithMessage("الكمية المنتَجة لا يمكن أن تكون سالبة");
             RuleFor(x => x.ReturnedMaterialQty).GreaterThanOrEqualTo(0).PrecisionScale(18, 2, true).WithMessage("الكمية المرتجعة لا يمكن أن تكون سالبة");
-            RuleFor(x => x.ExpiryDate).GreaterThan(_ => DateTime.UtcNow.Date)
+            RuleFor(x => x.ExpiryDate.Date).GreaterThan(_ => DateTime.UtcNow.Date)
                 .WithMessage("تاريخ الصلاحية لازم يكون في المستقبل");
         }
     }

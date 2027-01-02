@@ -15,5 +15,6 @@ namespace ERP_system.DTOs.Auth
 
         [Required]
         public int RoleId { get; set; }
+        [MaxLength(12)] public string[] DisabledWrites { get; set; } = [];
     }
 }

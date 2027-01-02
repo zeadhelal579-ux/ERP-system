@@ -12,6 +12,7 @@ namespace ERP_system.DTOs.Store
         public decimal CurrentQuantity { get; set; }
         public string PhysicalState { get; set; } = string.Empty;
         public DateTime ExpiryDate { get; set; }
+        public bool IsRecalled { get; set; }
         public bool IsQCApproved { get; set; }
     }
 }

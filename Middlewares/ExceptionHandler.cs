@@ -21,13 +21,11 @@ namespace ERP_system.Middlewares
     {
         private readonly RequestDelegate _next;
         private readonly ILogger<ExceptionHandlerMiddleware> _logger;
-        private readonly IHostEnvironment _environment;
 
-        public ExceptionHandlerMiddleware(RequestDelegate next, ILogger<ExceptionHandlerMiddleware> logger, IHostEnvironment environment)
+        public ExceptionHandlerMiddleware(RequestDelegate next, ILogger<ExceptionHandlerMiddleware> logger)
         {
             _next = next;
             _logger = logger;
-            _environment = environment;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -35,6 +33,11 @@ namespace ERP_system.Middlewares
             try
             {
                 await _next(context);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // The browser left this screen. Do not send a failure response to a closed connection.
+                _logger.LogDebug("Request cancelled by client");
             }
             catch (AppException appEx)
             {
@@ -57,7 +60,7 @@ namespace ERP_system.Middlewares
             catch (Exception ex)
             {
                 _logger.LogError(ex, "استثناء غير متوقع");
-                var detail = _environment.IsDevelopment() ? ex.Message : "حدث خطأ غير متوقع، من فضلك حاول لاحقًا";
+                const string detail = "حدث خطأ غير متوقع، من فضلك حاول لاحقًا";
                 await WriteResponseAsync(context, (int)HttpStatusCode.InternalServerError, "INTERNAL_ERROR", detail);
             }
         }

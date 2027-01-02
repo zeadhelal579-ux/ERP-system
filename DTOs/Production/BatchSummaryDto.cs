@@ -10,6 +10,10 @@ namespace ERP_system.DTOs.Production
     /// </summary>
     public class BatchSummaryDto
     {
+        public string? Unit { get; set; }
+        public string? ProductName { get; set; }
+        public decimal? Remaining { get; set; }
+
         public string? CurrentState { get; set; }
         public bool IsHeld { get; set; }
         public int Id { get; set; }

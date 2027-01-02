@@ -15,7 +15,7 @@ namespace ERP_system.Validators
             RuleFor(x => x.PhysicalState).NotEmpty()
                 .Must(s => ValidStates.Contains(s))
                 .WithMessage($"الحالة الفيزيائية لازم تكون واحدة من: {string.Join(", ", ValidStates)}");
-            RuleFor(x => x.ExpiryDate).GreaterThan(_ => DateTime.UtcNow.Date)
+            RuleFor(x => x.ExpiryDate.Date).GreaterThan(_ => DateTime.UtcNow.Date)
                 .WithMessage("تاريخ الصلاحية لازم يكون في المستقبل");
         }
     }

@@ -1,3 +1,4 @@
+using ERP_system.Common;
 using ERP_system.DTOs.Auth;
 using ERP_system.Exceptions;
 using ERP_system.Models;
@@ -14,14 +15,16 @@ namespace ERP_system.Services
 {
     public class AuthService : IAuthService
     {
+        private readonly IAuditService _audit;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IConfiguration _configuration;
         private readonly PasswordHasher<object> _passwordHasher;
         private readonly ILogger<AuthService> _logger;
 
-        public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, ILogger<AuthService> logger)
+        public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, ILogger<AuthService> logger, IAuditService audit)
         {
             _unitOfWork = unitOfWork;
+            _audit = audit;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<object>();
             _logger = logger;
@@ -29,7 +32,7 @@ namespace ERP_system.Services
 
         public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request)
         {
-            var users = await _unitOfWork.Users.FindAsync(u => u.Username == request.Username && u.IsActive);
+            var users = await _unitOfWork.Users.FindAsync(u => u.Username == request.Username.Trim() && u.IsActive);
             var user = users.FirstOrDefault();
 
             if (user == null)
@@ -48,7 +51,7 @@ namespace ERP_system.Services
             var role = await _unitOfWork.Roles.GetByIdAsync(user.RoleId);
             var roleName = role?.RoleName ?? "Unknown";
 
-            var token = GenerateJwtToken(user.Id, user.Username, roleName);
+            var token = GenerateJwtToken(user.Id, user.Username, roleName, user.AccessVersion);
             // Finding #12: توحيد كل توقيتات النظام على UTC
             var expiresAt = DateTime.UtcNow.AddHours(8);
 
@@ -56,16 +59,32 @@ namespace ERP_system.Services
 
             return new LoginResponseDto
             {
-                Token = token,
+                Token = token, UserId = user.Id,
+                DisabledWrites = user.DisabledWrites.Split(',', StringSplitOptions.RemoveEmptyEntries),
                 FullName = user.FullName,
                 Role = roleName,
                 ExpiresAt = expiresAt
             };
         }
 
-        public async Task RegisterAsync(RegisterRequestDto request)
+        public async Task ChangePasswordAsync(int actor, ChangePasswordDto input)
         {
-            var existingUsers = await _unitOfWork.Users.FindAsync(u => u.Username == request.Username);
+            var employee = await _unitOfWork.Users.GetByIdAsync(actor);
+            if (employee == null || !employee.IsActive ||
+                _passwordHasher.VerifyHashedPassword(new object(), employee.PasswordHash, input.CurrentPassword)
+                    == PasswordVerificationResult.Failed)
+                throw new BusinessRuleException("INVALID_CREDENTIALS", "راجع كلمة المرور الحالية");
+            if (input.CurrentPassword == input.NewPassword || !EmployeeAccess.StrongPassword(input.NewPassword))
+                throw new BusinessRuleException("INVALID_PASSWORD", "اختر كلمة مرور جديدة وقوية من 12 إلى 128 حرفًا");
+            employee.PasswordHash = _passwordHasher.HashPassword(new object(), input.NewPassword);
+            employee.AccessVersion++;
+            await _audit.LogAsync(actor, "Password_Changed", "Employee", actor.ToString());
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task RegisterAsync(RegisterRequestDto request, int actor)
+        {
+            var existingUsers = await _unitOfWork.Users.FindAsync(u => u.Username == request.Username.Trim());
             if (existingUsers.Any())
                 throw new ConflictException("اسم المستخدم مستخدم بالفعل", "USERNAME_TAKEN");
 
@@ -77,14 +96,17 @@ namespace ERP_system.Services
 
             var newUser = new User
             {
-                FullName = request.FullName,
-                Username = request.Username,
+                FullName = request.FullName.Trim(),
+                DisabledWrites = EmployeeAccess.Restrictions(role.RoleName, request.DisabledWrites),
+                Username = request.Username.Trim(),
                 PasswordHash = hashedPassword,
                 RoleId = request.RoleId,
                 IsActive = true
             };
 
             await _unitOfWork.Users.AddAsync(newUser);
+            await _audit.LogAsync(actor, "Employee_Created", "Employee", newUser.Username,
+                $"{role.RoleName} · disabled=[{newUser.DisabledWrites}]");
 
             try
             {
@@ -103,7 +125,7 @@ namespace ERP_system.Services
             _logger.LogInformation("تم تسجيل مستخدم جديد {Username} بدور {RoleName}", newUser.Username, role.RoleName);
         }
 
-        private string GenerateJwtToken(int userId, string username, string role)
+        private string GenerateJwtToken(int userId, string username, string role, int version)
         {
             var jwtSettings = _configuration.GetSection("Jwt");
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
@@ -113,7 +135,8 @@ namespace ERP_system.Services
             {
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                 new Claim(ClaimTypes.Name, username),
-                new Claim(ClaimTypes.Role, role)
+                new Claim(ClaimTypes.Role, role),
+                new Claim("access_version", version.ToString())
             };
 
             var token = new JwtSecurityToken(

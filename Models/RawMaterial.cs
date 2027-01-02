@@ -5,6 +5,15 @@ namespace ERP_system.Models
 {
     public class RawMaterial
     {
+        public Guid? ReceiptKey { get; set; }
+
+        [MaxLength(24)] public string Category { get; set; } = "Ingredient";
+        [MaxLength(300)] public string? Description { get; set; }
+        public DateTime? ReceivedAt { get; set; }
+        [Column(TypeName = "decimal(18,2)")] public decimal? ReceivedQuantity { get; set; }
+        public int? ReceiverId { get; set; }
+        public User? Receiver { get; set; }
+
         [Key]
         public int Id { get; set; }
 
@@ -26,6 +35,7 @@ namespace ERP_system.Models
         [Required]
         public DateTime ExpiryDate { get; set; }
 
+        public bool IsRecalled { get; set; }
         public bool IsQCApproved { get; set; } = false;
 
         // Finding #5 (أولوية عالية): Concurrency Token — يمنع سيناريو "طلبين يصرفوا نفس

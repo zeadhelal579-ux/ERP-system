@@ -20,6 +20,8 @@ namespace ERP_system.Models
 
         [Required]
         public int RawMaterialId { get; set; }
+        public decimal? TargetQty { get; set; }
+        public string? OutputUnit { get; set; }
 
         [ForeignKey("RawMaterialId")]
         public RawMaterial? RawMaterial { get; set; }
@@ -58,6 +60,7 @@ namespace ERP_system.Models
         // الحفظ تلقائيًا بـ DbUpdateConcurrencyException لو الـ RowVersion اتغيّر من
         // وقت ما القراءة حصلت، والـ Middleware بيحوّلها لـ ConflictException (409).
         public Guid? StartRequestId { get; set; }
+        public int RecallCount { get; set; }
         public bool IsHeld { get; set; }
         public ICollection<MaterialIssue> MaterialIssues { get; set; } = [];
 

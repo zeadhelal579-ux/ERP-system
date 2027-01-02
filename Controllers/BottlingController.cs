@@ -22,6 +22,7 @@ public class BottlingController(BottlingService service) : BaseApiController
     public async Task<IActionResult> GetIssues(CancellationToken ct) =>
         Success(await service.GetAvailableIssuesAsync(ct));
 
+    [WriteScope("recall")]
     [HttpPut("batches/{id:int}/hold")]
     [Authorize(Roles = "QualityManager,SuperAdmin")]
     public async Task<IActionResult> SetHold(int id, BatchHoldRequest request, CancellationToken ct) =>
@@ -32,6 +33,7 @@ public class BottlingController(BottlingService service) : BaseApiController
     public async Task<IActionResult> GetPackableBatches(CancellationToken ct) =>
         Success(await service.GetPackableBatchesAsync(ct));
 
+    [WriteScope("dispatch")]
     [HttpPost("batches/{id:int}/pallets")]
     [Authorize(Roles = "Storekeeper,SuperAdmin")]
     public async Task<IActionResult> Pack(int id, PackPalletRequest request, CancellationToken ct) =>
@@ -42,6 +44,7 @@ public class BottlingController(BottlingService service) : BaseApiController
     public async Task<IActionResult> GetPallets([FromQuery] int? batchId, CancellationToken ct) =>
         Success(await service.GetPalletsAsync(batchId, ct));
 
+    [WriteScope("dispatch")]
     [HttpPost("dispatch")]
     [Authorize(Roles = "Storekeeper,SuperAdmin")]
     public async Task<IActionResult> Dispatch(DispatchPalletsRequest request, CancellationToken ct) =>

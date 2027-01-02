@@ -4,6 +4,12 @@ namespace ERP_system.DTOs.Store
 {
     public class AddRawMaterialDto
     {
+        public Guid? RequestId { get; set; }
+
+        [RegularExpression("Ingredient|Packaging|Other")] public string Category { get; set; } = "Ingredient";
+        [StringLength(300)] public string? Description { get; set; }
+        public int? OrderId { get; set; }
+
         [Required]
         public string MaterialName { get; set; } = string.Empty;
 

@@ -36,17 +36,20 @@ namespace ERP_system.Services
                 throw new InvalidStateTransitionException(
                     $"لا يمكن شحن التشغيلة وهي في حالة '{batch.CurrentState}'");
 
-            if (batch.IsHeld || batch.ExpiryDate?.Date < DateTime.UtcNow.Date)
+            if (batch.RecallCount > 0 || batch.IsHeld || batch.ExpiryDate?.Date <= DateTime.UtcNow.Date)
                 throw new ConflictException("التشغيلة محجوزة أو منتهية الصلاحية", "BATCH_UNAVAILABLE");
 
             if (await _db.MaterialIssues.AnyAsync(issue => issue.BatchId == batch.Id) ||
                 await _db.FinishedPallets.AnyAsync(pallet => pallet.BatchId == batch.Id))
                 throw new ConflictException("استخدم مسح البالات لشحن التشغيلة", "PALLET_DISPATCH_REQUIRED");
 
+            var buyer = await StockPolicy.Buyer(_db, request.CustomerCode, request.UnitPrice, default, request.ClientName);
             var shipment = new ShippingLog
             {
                 BatchId = request.BatchId,
-                ClientName = request.ClientName,
+                ClientName = buyer.Name,
+                Customer = buyer,
+                UnitPrice = request.UnitPrice,
                 DriverName = request.DriverName,
                 TruckPlates = request.TruckPlates,
                 ShippedBy = userId,
@@ -81,8 +84,8 @@ namespace ERP_system.Services
 
         public async Task<IEnumerable<BatchSummaryDto>> GetReadyForShippingAsync()
         {
-            var batches = await _unitOfWork.ProductionBatches.FindAsync(b => b.CurrentState == "Ready_For_Shipping" && !b.IsHeld &&
-                !b.MaterialIssues.Any() && (b.ExpiryDate == null || b.ExpiryDate.Value.Date >= DateTime.UtcNow.Date));
+            var batches = await _unitOfWork.ProductionBatches.FindAsync(b => b.CurrentState == "Ready_For_Shipping" && !b.IsHeld && b.RecallCount == 0 &&
+                !b.MaterialIssues.Any() && (b.ExpiryDate == null || b.ExpiryDate.Value.Date > DateTime.UtcNow.Date));
             return batches.Select(b => new BatchSummaryDto
             {
                 Id = b.Id,

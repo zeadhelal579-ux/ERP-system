@@ -5,6 +5,10 @@ namespace ERP_system.Models;
 
 public class PalletDispatch
 {
+    public string? CustomerCode { get; set; }
+    public Customer? Customer { get; set; }
+    [Microsoft.EntityFrameworkCore.Precision(18, 2)] public decimal? UnitPrice { get; set; }
+
     public int Id { get; set; }
     public Guid RequestId { get; set; }
     [MaxLength(100)]

@@ -5,6 +5,12 @@ namespace ERP_system.Models
 {
     public class ScrapAndQuarantine
     {
+        public Guid? WasteKey { get; set; }
+
+        [Timestamp] public byte[]? RowVersion { get; set; }
+        public int? RecordedById { get; set; }
+        public User? RecordedBy { get; set; }
+
         [Key]
         public int Id { get; set; }
 
