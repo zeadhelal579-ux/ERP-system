@@ -60,3 +60,25 @@ dist/
 coverage/
 playwright-report/
 test-results/
+
+# Keep local documents, presentations and captured screens out of Git.
+docs/
+[Rr]esource/
+[Rr]esources/
+audit-report/
+public/review/
+*.pptx
+*.ppt
+*.pdf
+*.docx
+*.xlsx
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.svg
+*.gif
+*.mp4
+*.mov
+.~*
+~$*
