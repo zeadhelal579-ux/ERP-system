@@ -46,3 +46,5 @@ Migration `AddBottlingTraceability` تضيف الجداول والقيود ال�
 
 
 بيانات قطرة الكبيرة وسجل حسابات التدريب في فرع العرض فقط. لا تنفّذ هذه الخدمة تعبئة تلقائية لهذه البيانات في قاعدة تشغيل المصنع. راجع [دليل الأقسام](https://github.com/zeadhelal579-ux/ERP-system/blob/main/docs/FLOW.md).
+
+يستثني vercel.json فرع back-end من معاينات Vite. يتطلب تشغيل هذه الخدمة استضافة تدعم ASP.NET Core وSQL Server.
